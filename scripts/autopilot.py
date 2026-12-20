@@ -50,10 +50,17 @@ def sh(*args: str, check: bool = True, cwd: Path | None = None) -> str:
     return r.stdout
 
 
-def has_write(gh: Gh, repo: str, user: str) -> bool:
+def has_write(gh: Gh, repo: str, user: str, owner: str = "") -> bool:
+    """Write access via the API; the repository owner always qualifies.
+
+    Some tokens (e.g. fine-grained PATs) cannot read collaborator permissions, so an
+    API failure falls back to the owner check and is logged, never silently denied."""
+    if user and owner and user.lower() == owner.lower():
+        return True
     try:
         perm = gh(["api", f"repos/{repo}/collaborators/{user}/permission", "--jq", ".permission"], None).strip()
-    except RuntimeError:
+    except RuntimeError as e:
+        print(f"::warning::cannot read {user}'s permission on {repo}: {e}", file=sys.stderr)
         return False
     return perm in WRITE_PERMS
 
@@ -95,12 +102,13 @@ def decide(event_name: str, ev: dict, repo: str, gh: Gh,
         return ignore("event from another repository")
     num = int(issue["number"])
     labels = labels_of(issue)
+    owner = ((ev.get("repository") or {}).get("owner") or {}).get("login", "") or repo.split("/")[0]
 
     if event_name == "issues":
         if ev.get("action") != "labeled" or (ev.get("label") or {}).get("name") != TRIGGER_LABEL:
             return ignore("not the factory label")
         sender = (ev.get("sender") or {}).get("login", "")
-        if not has_write(gh, repo, sender):
+        if not has_write(gh, repo, sender, owner):
             return ignore(f"{sender} has no write access")
         found = locate(num)
         if found and found["merged"]:
@@ -119,7 +127,7 @@ def decide(event_name: str, ev: dict, repo: str, gh: Gh,
         user = (c.get("user") or {})
         if user.get("type") == "Bot":
             return ignore("comment from a bot")
-        if c.get("author_association") not in TRUSTED_ASSOC or not has_write(gh, repo, user.get("login", "")):
+        if c.get("author_association") not in TRUSTED_ASSOC or not has_write(gh, repo, user.get("login", ""), owner):
             return ignore(f"{user.get('login')} has no write access")
         found = locate(num)
         if not found or found["merged"]:
