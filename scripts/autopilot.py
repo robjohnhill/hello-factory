@@ -233,7 +233,24 @@ def push(root: Path, branch: str, repo: str) -> None:
         raise RuntimeError("git push failed: " + r.stderr.replace(token, "***").strip())
 
 
+def claude_error(path: Path | None = None) -> str | None:
+    """The headless run's own error (e.g. an invalid API key), from --output-format json."""
+    path = path or OUT / "claude.json"
+    if not path.exists():
+        return None
+    try:
+        d = json.loads(path.read_text() or "{}")
+    except json.JSONDecodeError:
+        return None
+    if isinstance(d, dict) and d.get("is_error"):
+        return f"Claude run failed after {d.get('num_turns', '?')} turn(s): {str(d.get('result', ''))[:2000]}"
+    return None
+
+
 def last_failure(d: Path) -> str:
+    err = claude_error()
+    if err:
+        return err
     stop = OUT / "autopilot-stop.json"
     if stop.exists():
         try:
@@ -267,10 +284,21 @@ def cmd_finish(root: Path, issue: int, d: Path, repo: str, run_url: str, gh: Gh,
     branch = f"factory/{d.name}"
     key = f"{d.name}"
     git_commit(root, f"chore(factory): {d.name} autopilot checkpoint")
-    push(root, branch, repo)
-    st = fs.cmd_status(root, d)
     issue_url = f"https://github.com/{repo}/issues/{issue}"
     links = [run_url, issue_url]
+    try:
+        push(root, branch, repo)
+    except RuntimeError as e:
+        # Never fail silently: the work stays in the run's artifact, the human gets told.
+        detail = str(e) + ("\n\n" + claude_error() if claude_error() else "")
+        body = alerts.render_body(
+            f"The autopilot could not push branch `{branch}` for issue #{issue}.", detail, "Nothing.",
+            "Check that FACTORY_BOT_TOKEN is valid and has Contents: read and write on this repository, "
+            f"then remove and re-add the `factory` label on #{issue}.", links)
+        alerts.open_alert(gh, f"{d.name}/push", f"{d.name}: cannot push the feature branch", body,
+                          os.environ.get("FACTORY_ALERT_WEBHOOK") or None)
+        raise
+    st = fs.cmd_status(root, d)
 
     wait = d / "phases" / "gate-wait.json"
     if st["next"] in ("GATE1", "GATE2") and wait.exists():

@@ -36,6 +36,10 @@ env:
   FACTORY_OUT: .factory/out
   CLAUDE_CODE_VERSION: "2.1.266"     # pin; bump deliberately
 
+defaults:
+  run:
+    shell: bash                  # bash -eo pipefail: a failing script before `| tee` fails the step
+
 jobs:
   version:
     if: >-

@@ -13,6 +13,10 @@ concurrency:
   group: factory-pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash                  # bash -eo pipefail: a failing script before `| tee` fails the step
+
 jobs:
   # All jobs are independent and run in parallel (REQ-PIPE-006).
   spec-lint:
