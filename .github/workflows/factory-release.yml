@@ -21,6 +21,11 @@ concurrency:
 env:
   FACTORY_OUT: .factory/out
   CLAUDE_CODE_VERSION: "2.1.266"     # pin; bump deliberately
+  # Headless runs can't answer permission prompts, and the project's settings.json rules
+  # don't apply there, so the tools are passed explicitly. Pushing, gh, curl and web stay denied;
+  # the runner holds no push credential either (REQ-AUTO-016).
+  CLAUDE_ALLOWED_TOOLS: "Read,Write,Edit,MultiEdit,Glob,Grep,Agent,Task,TodoWrite,Bash(python3:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git switch:*),Bash(git checkout:*),Bash(git branch:*),Bash(git merge:*),Bash(git worktree:*),Bash(git rev-parse:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(cd:*),Bash(PYTHONPATH=src python3:*),Bash(behave:*),Bash(PYTHONPATH=src behave:*)"
+  CLAUDE_DISALLOWED_TOOLS: "Bash(git push:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
 
 defaults:
   run:
@@ -137,7 +142,7 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p .factory/out/notes
-          claude -p --agent release --permission-mode acceptEdits \
+          claude -p --agent release --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
             "Mode A. Version ${{ needs.version.outputs.version }}, previous tag '${{ needs.version.outputs.since }}'. Write .factory/out/notes/notes.md."
       - uses: actions/upload-artifact@v4
         if: always()
@@ -328,7 +333,7 @@ jobs:
             [ -f "$d/facts.json" ] || continue
             python3 scripts/phase_summary.py render "$d" >/dev/null
             owner=$(jq -r .owner "$d/facts.json")
-            ( timeout 300 claude -p --agent "$owner" --permission-mode acceptEdits \
+            ( timeout 300 claude -p --agent "$owner" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
                 "Mode B. Release v$FACTORY_VERSION. Phase directory: $d. Fill in the narrative of $d/summary.md from facts.json and the logs. For failures, follow your failure instructions." \
                 > "$d/agent.log" 2>&1 || echo "summary agent failed for $d" ) &
           done

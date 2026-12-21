@@ -75,6 +75,11 @@ def open_alert(gh: Runner, key: str, title: str, body: str, webhook: str | None 
             pass
         url = gh(["issue", "create", "--title", title, "--label", LABEL, "--body-file", "-"],
                  MARKER.format(key=key) + "\n\n" + body).strip()
+        # GitHub silently drops labels on create when the token lacks push access; add it again.
+        try:
+            gh(["issue", "edit", url, "--add-label", LABEL], None)
+        except RuntimeError as e:
+            print(f"::warning::could not label the alert {url}: {e}", file=sys.stderr)
         res = {"action": "opened", "url": url}
     if webhook:
         warn = post_webhook(webhook, f"{title}\n{res.get('url') or ''}".strip(), opener)

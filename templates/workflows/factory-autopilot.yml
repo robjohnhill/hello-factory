@@ -31,6 +31,11 @@ concurrency:
 
 env:
   CLAUDE_CODE_VERSION: "2.1.266"     # pin; bump deliberately
+  # Headless runs can't answer permission prompts, and the project's settings.json rules
+  # don't apply there, so the tools are passed explicitly. Pushing, gh, curl and web stay denied;
+  # the runner holds no push credential either (REQ-AUTO-016).
+  CLAUDE_ALLOWED_TOOLS: "Read,Write,Edit,MultiEdit,Glob,Grep,Agent,Task,TodoWrite,Bash(python3:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git add:*),Bash(git commit:*),Bash(git switch:*),Bash(git checkout:*),Bash(git branch:*),Bash(git merge:*),Bash(git worktree:*),Bash(git rev-parse:*),Bash(ls:*),Bash(cat:*),Bash(mkdir:*),Bash(cd:*)"
+  CLAUDE_DISALLOWED_TOOLS: "Bash(git push:*),Bash(gh:*),Bash(curl:*),Bash(wget:*),WebFetch,WebSearch"
   FACTORY_OUT: .factory/out
 
 defaults:
@@ -118,7 +123,7 @@ jobs:
         run: |
           [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           claude -p "/factory ${{ steps.start.outputs.skill_args }}" \
-            --permission-mode acceptEdits \
+            --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
             --max-budget-usd "${{ steps.budget.outputs.usd }}" \
             --output-format json > "$FACTORY_OUT/claude.json"
 
@@ -231,7 +236,7 @@ jobs:
         run: |
           [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           claude -p "/factory --autopilot specs/$ID --fix-ci $FACTORY_OUT/ci-failed.log" \
-            --permission-mode acceptEdits --max-budget-usd "${{ steps.budget.outputs.usd }}" \
+            --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" --max-budget-usd "${{ steps.budget.outputs.usd }}" \
             --output-format json > "$FACTORY_OUT/claude.json"
 
       - name: Record cost and push the fix
