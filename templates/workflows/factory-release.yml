@@ -142,7 +142,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5                # REQ-NFR-005
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # subscription (claude setup-token)
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}               # or API billing; ignored if the token is set
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -150,6 +151,7 @@ jobs:
       - name: Release agent drafts notes
         continue-on-error: true
         run: |
+          [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           mkdir -p .factory/out/notes
           claude -p --agent release --permission-mode acceptEdits \
             "Mode A. Version ${{ needs.version.outputs.version }}, previous tag '${{ needs.version.outputs.since }}'. Write .factory/out/notes/notes.md."
@@ -314,7 +316,8 @@ jobs:
       contents: read
       issues: write                  # test-analyst files defect issues (REQ-TEX-003)
     env:
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # subscription (claude setup-token)
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}               # or API billing; ignored if the token is set
       GH_TOKEN: ${{ github.token }}
       FACTORY_VERSION: ${{ needs.version.outputs.version }}
     steps:
@@ -327,6 +330,7 @@ jobs:
         with: { pattern: phase-*, path: .factory/out, merge-multiple: true }
       - name: Agents summarise each phase in parallel
         run: |
+          [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           gh label create factory --color 5319e7 --force >/dev/null 2>&1 || true
           for d in .factory/out/P*/; do
             [ -f "$d/facts.json" ] || continue

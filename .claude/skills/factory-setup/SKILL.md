@@ -51,7 +51,9 @@ Show the user the generated jobs per environment and the secrets to create.
      reviewers** (REQ-DEP-003). Note that private repos need a paid plan for this.
    - branch protection on `base_branch`: required checks `spec-lint`, `unit`, `lint`,
      `typecheck`, `cucumber`, `phase-check`, and 1 approving review (REQ-PIPE-005).
-   - repository secret `ANTHROPIC_API_KEY` and each environment's secrets: give
+   - the Claude credential: `CLAUDE_CODE_OAUTH_TOKEN` (the user runs `claude setup-token`
+     to use their Claude subscription, no API charges) or `ANTHROPIC_API_KEY` (API
+     billing); ask which. Then each environment's secrets: give
      the user the `gh secret set NAME --env ENV` commands to run **themselves**.
      Never handle secret values.
    - Allow GitHub Actions to create pull requests (used for the "mark released" PR).

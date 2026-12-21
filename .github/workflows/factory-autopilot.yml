@@ -1,11 +1,11 @@
 # Software factory: autopilot (rev 4, ADR-0006). Copied by P0 for hello-factory.
 #
 # Runs only when the repository variable FACTORY_AUTOPILOT is "on" (kill switch, REQ-AUTO-001).
-# Needs secrets: ANTHROPIC_API_KEY, FACTORY_BOT_TOKEN (contents, pull requests, issues and
+# Needs secrets: CLAUDE_CODE_OAUTH_TOKEN (Claude subscription, `claude setup-token`), FACTORY_BOT_TOKEN (contents, pull requests, issues and
 # variables: read/write on this repo). Optional: FACTORY_ALERT_WEBHOOK.
 #
 # Trust model (REQ-AUTO-016/017):
-#  - Claude steps get only ANTHROPIC_API_KEY. Checkouts don't persist credentials. The
+#  - Claude steps get only CLAUDE_CODE_OAUTH_TOKEN (never an API key). Checkouts don't persist credentials. The
 #    project's permission rules refuse `git push` / `gh pr create` in headless mode.
 #  - Only workflow steps (scripts/autopilot.py, scripts/alert.py) hold the bot token.
 #  - Only users with write access can start (label) or resume (comment) a feature.
@@ -110,7 +110,7 @@ jobs:
         if: steps.start.outputs.action != 'ignore' && steps.budget.outputs.exhausted != 'true'
         continue-on-error: true
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the ONLY secret this step sees
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # Claude subscription only: no API billing
           FACTORY_ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
           claude -p "/factory ${{ steps.start.outputs.skill_args }}" \
@@ -222,7 +222,7 @@ jobs:
         if: steps.plan.outputs.action == 'fix' && steps.budget.outputs.exhausted != 'true'
         continue-on-error: true
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # Claude subscription only: no API billing
         run: |
           claude -p "/factory --autopilot specs/$ID --fix-ci $FACTORY_OUT/ci-failed.log" \
             --permission-mode acceptEdits --max-budget-usd "${{ steps.budget.outputs.usd }}" \

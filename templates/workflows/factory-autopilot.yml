@@ -2,11 +2,12 @@
 # GENERATE lines (toolchain setup, so the headless run can execute project commands).
 #
 # Runs only when the repository variable FACTORY_AUTOPILOT is "on" (kill switch, REQ-AUTO-001).
-# Needs secrets: ANTHROPIC_API_KEY, FACTORY_BOT_TOKEN (contents, pull requests, issues and
+# Needs secrets: CLAUDE_CODE_OAUTH_TOKEN (Claude subscription, from `claude setup-token`) or
+# ANTHROPIC_API_KEY (API billing), and FACTORY_BOT_TOKEN (contents, pull requests, issues and
 # variables: read/write on this repo). Optional: FACTORY_ALERT_WEBHOOK.
 #
 # Trust model (REQ-AUTO-016/017):
-#  - Claude steps get only ANTHROPIC_API_KEY. Checkouts don't persist credentials. The
+#  - Claude steps get only the Claude credential. Checkouts don't persist credentials. The
 #    project's permission rules refuse `git push` / `gh pr create` in headless mode.
 #  - Only workflow steps (scripts/autopilot.py, scripts/alert.py) hold the bot token.
 #  - Only users with write access can start (label) or resume (comment) a feature.
@@ -111,9 +112,11 @@ jobs:
         if: steps.start.outputs.action != 'ignore' && steps.budget.outputs.exhausted != 'true'
         continue-on-error: true
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}   # the ONLY secret this step sees
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # subscription (claude setup-token)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}               # or API billing; ignored if the token is set
           FACTORY_ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
+          [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           claude -p "/factory ${{ steps.start.outputs.skill_args }}" \
             --permission-mode acceptEdits \
             --max-budget-usd "${{ steps.budget.outputs.usd }}" \
@@ -223,8 +226,10 @@ jobs:
         if: steps.plan.outputs.action == 'fix' && steps.budget.outputs.exhausted != 'true'
         continue-on-error: true
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # subscription (claude setup-token)
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}               # or API billing; ignored if the token is set
         run: |
+          [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           claude -p "/factory --autopilot specs/$ID --fix-ci $FACTORY_OUT/ci-failed.log" \
             --permission-mode acceptEdits --max-budget-usd "${{ steps.budget.outputs.usd }}" \
             --output-format json > "$FACTORY_OUT/claude.json"
