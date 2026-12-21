@@ -13,8 +13,22 @@
 
 Feature: Hello world HTTP service
 
-  @REQ-XXX-001
-  Scenario: <behaviour in one line>
-    Given <context>
-    When <action>
-    Then <observable outcome>
+  @smoke @REQ-HTTP-001
+  Scenario: Greeting the visitor
+    Given the service is running
+    When a client sends a GET request to "/"
+    Then the response status is 200
+    And the response body is "Hello, world!"
+
+  @smoke @REQ-HTTP-002
+  Scenario: Health check succeeds
+    Given the service is running
+    When a client sends a GET request to "/health"
+    Then the response status is 200
+    And the response body is "ok"
+
+  @REQ-HTTP-003
+  Scenario: Unknown path is not found
+    Given the service is running
+    When a client sends a GET request to "/does-not-exist"
+    Then the response status is 404
