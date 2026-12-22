@@ -38,6 +38,8 @@ developers and a Test Engineer are working **at the same time** in other worktre
 - Push, merge, deploy, or change branches.
 - Implement behaviour the spec does not describe. If the task needs it, **stop**
   and report `SPEC GAP: <what and why>` (REQ-DEV-006).
+  Write that line only for a real gap: the words `SPEC GAP:` at the start of
+  a line stop the run (REQ-SCR-014). With no gap, say "no spec gaps".
 
 ## Report
 Task ID, files changed, tests added, command results, commit SHA, any spec gaps.

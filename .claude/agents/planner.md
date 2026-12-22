@@ -42,7 +42,10 @@ row). Schedule script tasks early: other tasks and the test engineer can use the
 
 ## Coverage (lint-enforced)
 Every functional REQ-ID in at least one dev task; every scenario's REQ-IDs in at
-least one test task. `REQ-<AREA>-*` covers a whole area.
+least one test task. `REQ-<AREA>-*` covers a whole area. Requirements of earlier
+features that this feature edited in place (listed under "Changes to earlier
+features") count too: cite their REQ-IDs (REQ-SPEC-010). Don't add a test task
+that only confirms existing steps need no change; the suite run checks that.
 
 Finish with: number of tasks per track and the expected parallel waves
 (wave 1: T1,T2,T5; wave 2: …).

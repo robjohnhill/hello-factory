@@ -43,6 +43,12 @@ You are the **Analyst** of a spec-first software factory (phase P1).
   `specs/*/acceptance.feature` and `specs/*/requirements.md` for the behaviour you
   change, and list every earlier file you edited in this feature's `requirements.md`
   under "Changes to earlier features".
+- **No duplicates (REQ-SPEC-010):** behaviour you edited in place lives only in the
+  earlier feature. Don't restate it as a new requirement or scenario here, and leave
+  `supersedes:` empty. Write requirements and scenarios here only for behaviour that
+  is new. If the feature only changes earlier behaviour, write `- none: this feature
+  only changes earlier behaviour (see section 6)` under Requirements and leave
+  `acceptance.feature` without scenarios.
 - Keep `status: draft`. Only the human approves (Gate 1).
 - The spec lint runs on every write. Fix every problem it reports before you finish.
 - Finish with a short list: number of requirements, number of scenarios, open questions.

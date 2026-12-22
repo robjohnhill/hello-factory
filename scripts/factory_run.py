@@ -111,6 +111,19 @@ def critic_sections(text: str, gate: int) -> int:
     return sum(1 for m in fl.CRITIC_HEAD_RE.finditer(text) if int(m.group(1)) == gate)
 
 
+SPEC_GAP_RE = re.compile(r"^[\s>*_-]*SPEC GAP:[*_\s]*(.*)$", re.M)
+
+
+def spec_gap(text: str) -> str | None:
+    """The first real `SPEC GAP: <gap>` line (REQ-SCR-014); `SPEC GAP: none` and
+    prose such as "SPEC GAP — none" don't count."""
+    for m in SPEC_GAP_RE.finditer(text):
+        gap = m.group(1).strip().strip("*_ .").strip()
+        if gap and gap.lower() not in ("none", "n/a", "no", "nothing"):
+            return gap
+    return None
+
+
 def may_rework(review_text: str, gate: int) -> bool:
     """REQ-SCR-003: one author rework per gate, i.e. only after the first critic section."""
     return critic_sections(review_text, gate) <= 1
@@ -398,7 +411,7 @@ class Driver:
         with ThreadPoolExecutor(max_workers=max(len(todo), 1)) as ex:
             results = list(ex.map(run, todo))          # preserves task order
         for t, wt, br, res in results:
-            if "SPEC GAP" in res.text:
+            if spec_gap(res.text):
                 raise Stop(EXIT_STOP, "P4P5", f"{t['id']} reported a SPEC GAP", res.text[-2000:])
             self.commit(f"feat({self.d.name}): {t['id']} {t['title']}", cwd=wt, everything=True)
             r = subprocess.run(["git", "-C", str(self.root), "merge", "--no-ff", "-q", br, "-m",

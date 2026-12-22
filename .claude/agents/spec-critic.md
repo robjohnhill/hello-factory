@@ -35,7 +35,9 @@ going through without a human, not to polish wording.
   requirements and scenarios edited in place to the new behaviour, with their
   REQ-IDs kept and `revised: … by <this feature>` added (REQ-SPEC-008)? An earlier
   scenario that still asserts the old behaviour, or one that was skipped, tagged
-  out or deleted, is BLOCKING.
+  out or deleted, is BLOCKING. So is a new requirement or scenario that restates
+  behaviour edited in place in an earlier feature, or a non-empty `supersedes:`
+  (REQ-SPEC-010).
 
 ## Gate 2: design
 - Does the design satisfy every requirement, with interfaces the Test

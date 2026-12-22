@@ -78,6 +78,7 @@ class Lint:
         reqs = fl.parse_requirements(text)
         ids = [r.id for r in reqs]
         known = set(ids)
+        revised = self.revised_reqs(d)  # earlier REQs this feature edited in place (REQ-SPEC-010)
         seen: set[str] = set()
         for r in reqs:
             if r.id in seen:
@@ -96,7 +97,7 @@ class Lint:
         if feat.exists():
             ftext = feat.read_text()
             scenarios = fl.parse_feature(ftext)
-            if not scenarios:
+            if not scenarios and not revised:
                 self.err(feat, 1, "GHK001", "no scenarios found")
             for s in scenarios:
                 for rid in s.req_ids:
@@ -113,11 +114,12 @@ class Lint:
         if des.exists():
             dtext = des.read_text()
             self.bad_tokens(des, dtext)
-            self.unknown_refs(des, dtext, known)
+            self.unknown_refs(des, dtext, known | {r.id for r in revised})
 
         tp = d / "tasks.md"
         if tp.exists():
-            self.tasks(tp, ids, functional, tagged)
+            self.tasks(tp, ids + [r.id for r in revised],
+                       functional + [r.id for r in revised if r.functional], tagged)
 
         for name in ("review-code.md", "review-test.md"):
             p = d / name
@@ -146,6 +148,18 @@ class Lint:
 
         for p in sorted((d / "phases").glob("*.md")) if (d / "phases").is_dir() else []:
             self.summary(p)
+
+    def revised_reqs(self, d: Path) -> list:
+        """Requirements of earlier features whose `revised:` names this feature (REQ-SPEC-010)."""
+        out = []
+        for other in fl.feature_dirs(self.root):
+            p = other / "requirements.md"
+            if other.resolve() == d.resolve() or not p.exists():
+                continue
+            fm, _ = fl.parse_front_matter(p.read_text())
+            if d.name in str((fm or {}).get("revised", "")):
+                out += fl.parse_requirements(p.read_text())
+        return out
 
     def tasks(self, tp: Path, ids: list[str], functional: list[str], tagged: set[str]) -> None:
         text = tp.read_text()
