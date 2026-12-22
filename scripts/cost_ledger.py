@@ -116,6 +116,8 @@ def main(argv=None) -> int:
     r = sub.add_parser("record"); r.add_argument("--feature", required=True)
     r.add_argument("--result-json", required=True); r.add_argument("--run", default="local")
     r.add_argument("--no-month", action="store_true")
+    r.add_argument("--month-only", action="store_true",
+                   help="only add to the month ledger (factory_run.py already recorded each agent run)")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve() if a.root else fl.repo_root()
     d = root / a.feature
@@ -134,7 +136,7 @@ def main(argv=None) -> int:
         return EXHAUSTED_EXIT if out["exhausted"] else 0
 
     usd = run_cost(Path(a.result_json))
-    total = record_feature(d, usd, a.run)
+    total = feature_spent(d) if a.month_only else record_feature(d, usd, a.run)
     out = {"run_usd": usd, "feature_total_usd": total}
     if not a.no_month:
         try:

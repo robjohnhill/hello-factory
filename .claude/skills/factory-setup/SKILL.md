@@ -18,6 +18,10 @@ Cucumber must read the features from `specs/*/acceptance.feature` (e.g. in
 `cucumber.js`: `paths: ['specs/*/acceptance.feature']`). Add that config if it
 is missing and the user agrees.
 
+## 1b. Project script catalog
+If `docs/scripts.md` is missing, create it from `templates/scripts.md` and list the
+project's existing scripts (build, run, test, seed, deploy helpers) with the user.
+
 ## 2. Deployment spec (REQ-DSP-001/003/005)
 - If `docs/deployment/deployment.md` does not exist: tell the user, then draft it
   from `templates/deployment.md`. Ask the user about the artifact, registry,
@@ -32,13 +36,21 @@ is missing and the user agrees.
 Write the P0 summary into `.factory/out/P00-pipeline-setup/` with
 `phase_summary.py facts` + `render`, owner `deploy`.
 
-## 3. Generate workflows (REQ-PIPE-001)
-Start the `deploy` agent: "Mode A. Generate `.github/workflows/factory-pr.yml` and
-`.github/workflows/factory-release.yml` from `templates/workflows/` and the approved
-deployment spec. Copy `templates/workflows/factory-autopilot.yml` to
-`.github/workflows/`, filling in only its GENERATE toolchain lines." Then run `spec_lint.py docs/deployment/deployment.md` (it
-cross-checks the jobs and secrets against the spec). If it reports problems,
-send them back to the agent once.
+## 3. Generate workflows (REQ-PIPE-001, REQ-SCR-007)
+Fill `ci` in `.claude/factory.json` with the user: `setup` (toolchain steps as YAML
+list items, e.g. `- uses: actions/setup-node@v4` and `- run: npm ci`),
+`claude_credential` (`subscription` if they use a Claude Pro/Max token: no API key
+anywhere; `api` or `either` otherwise), and `allowed_tools_extra` (Bash rules for
+the project's own commands, e.g. `Bash(npm:*)`). Then run, with no model:
+
+```
+python3 scripts/generate_workflows.py
+python3 scripts/spec_lint.py docs/deployment/deployment.md
+```
+The lint cross-checks the jobs and secrets against the spec. If the generator
+refuses (unhandled template markers or spec problems), fix the cause; don't
+hand-edit `.github/workflows/`. Re-run the generator whenever the deployment
+spec or the templates change (`--check` reports whether they are out of date).
 
 ## 4. Propose as a pull request (REQ-PIPE-002/003)
 Show the user the generated jobs per environment and the secrets to create.

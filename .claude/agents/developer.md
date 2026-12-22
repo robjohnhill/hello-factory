@@ -19,6 +19,10 @@ developers and a Test Engineer are working **at the same time** in other worktre
 - `.claude/factory.json` → `commands` (unit, lint, typecheck).
 
 ## Do
+0. Read `docs/scripts.md`. If a listed script does what you need (run, seed, migrate,
+   generate, check), **use it** instead of doing the work by hand (REQ-SCR-011). If
+   your task performs an operation that will be repeated and no script exists, write
+   one and add it to the catalog rather than doing it by hand.
 1. Read the task, its REQ-IDs and the design. Touch **only** the files in the task's
    `Files:` list. If you must touch another file, stop and report why.
 2. Write unit tests for the task's behaviour, with a comment naming the REQ-ID

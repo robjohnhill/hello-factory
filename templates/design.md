@@ -38,5 +38,13 @@ edit to docs/deployment/deployment.md here (REQ-ARC-004). Otherwise "none". -->
 | Risk | Mitigation |
 |---|---|
 
-## 8. ADRs
+## 8. Project scripts
+<!-- REQ-SCR-010: every operation this feature makes repeatable (run, build, seed or
+migrate data, generate code or scaffolding, deploy, check) as a script. Check
+docs/scripts.md first and reuse what exists. Table: path | purpose | usage | new or existing. -->
+
+| Script | Purpose | Usage | New? |
+|---|---|---|---|
+
+## 9. ADRs
 <!-- Links to ADRs written for this feature, or "none". -->

@@ -6,7 +6,10 @@
                           [--started ISO] [--finished ISO] [--input SHA|DIGEST] [--gate auto] [--link URL] \
                           [--metric key=value ...]
         writes DIR/facts.json (CI: one directory per phase under .factory/out/)
-  phase_summary.py render DIR            writes DIR/summary.md from DIR/facts.json (narrative placeholders)
+  phase_summary.py render DIR [--auto-narrative]
+                                         writes DIR/summary.md from DIR/facts.json; with --auto-narrative the
+                                         Summary and Issues are generated from the facts (REQ-SCR-005),
+                                         otherwise they are placeholders for the owner agent
   phase_summary.py new    --feature specs/NNN-slug --phase P4 --name ... (same flags as facts)
         writes specs/NNN-slug/phases/P04-<name>.md directly (local phases)
   phase_summary.py check-feature DIR...  exit 1 unless P1..P7 summaries exist, PASS, no placeholders
@@ -52,14 +55,35 @@ def facts_from_args(a) -> dict:
     }
 
 
-def render(facts: dict) -> str:
+RESULT_WORDS = {"PASS": "passed", "FAIL": "failed", "SKIPPED": "was skipped", "ROLLED_BACK": "was rolled back"}
+
+
+def auto_narrative(facts: dict) -> tuple[str, str]:
+    """Summary and issues written by script from the facts (REQ-SCR-005)."""
+    m = facts.get("metrics", {})
+    gate = facts.get("gate", "auto")
+    parts = [f"{facts['phase']} {facts['name']} for {facts['scope']} {RESULT_WORDS.get(facts['result'], facts['result'])}."]
+    if gate.startswith("approved:"):
+        parts.append(f"Gate approved by {gate.split(':', 1)[1]}.")
+    elif gate.startswith("rejected:"):
+        parts.append(f"Gate rejected by {gate.split(':', 1)[1]}.")
+    if m:
+        parts.append("Key figures: " + ", ".join(f"{k} {v}" for k, v in m.items()) + ".")
+    if facts.get("input"):
+        parts.append(f"Input: `{facts['input']}`.")
+    issues = m.get("issues") or ("none" if facts["result"] in ("PASS", "SKIPPED") else "see the log")
+    return " ".join(parts), f"- {issues}"
+
+
+def render(facts: dict, auto: bool = False) -> str:
     fm = "\n".join(f"{k}: {facts.get(k, '')}" for k in fl.SUMMARY_KEYS)
-    metrics = "\n".join(f"- {k}: {v}" for k, v in facts.get("metrics", {}).items()) or \
-        f"{fl.PLACEHOLDER} {facts['owner']}_"
+    ph = f"{fl.PLACEHOLDER} {facts['owner']}_"
+    metrics = "\n".join(f"- {k}: {v}" for k, v in facts.get("metrics", {}).items()) or ("- none" if auto else ph)
+    summary, issues = auto_narrative(facts) if auto else (ph, ph)
     return (f"---\n{fm}\n---\n"
-            f"## Summary\n{fl.PLACEHOLDER} {facts['owner']}_\n\n"
+            f"## Summary\n{summary}\n\n"
             f"## Metrics\n{metrics}\n\n"
-            f"## Issues and follow-ups\n{fl.PLACEHOLDER} {facts['owner']}_\n")
+            f"## Issues and follow-ups\n{issues}\n")
 
 
 def file_name(facts: dict) -> str:
@@ -101,8 +125,9 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     f = sub.add_parser("facts"); f.add_argument("--out", required=True); add_fact_flags(f)
-    r = sub.add_parser("render"); r.add_argument("dir")
+    r = sub.add_parser("render"); r.add_argument("dir"); r.add_argument("--auto-narrative", action="store_true")
     n = sub.add_parser("new"); n.add_argument("--feature", required=True); add_fact_flags(n)
+    n.add_argument("--auto-narrative", action="store_true")
     c = sub.add_parser("check-feature"); c.add_argument("dirs", nargs="+")
     g = sub.add_parser("result"); g.add_argument("file")
     a = ap.parse_args(argv)
@@ -116,7 +141,7 @@ def main(argv=None) -> int:
         facts = json.loads((d / "facts.json").read_text())
         target = d / "summary.md"
         if not target.exists():
-            target.write_text(render(facts))
+            target.write_text(render(facts, a.auto_narrative))
         print(target)
     elif a.cmd == "new":
         facts = facts_from_args(a)
@@ -124,7 +149,7 @@ def main(argv=None) -> int:
         for old in d.glob(f"P{fl.phase_num(a.phase):02d}-*.md"):
             old.unlink()  # one summary per phase; re-runs replace it
         target = d / file_name(facts)
-        target.write_text(render(facts))
+        target.write_text(render(facts, a.auto_narrative))
         print(target)
     elif a.cmd == "check-feature":
         msgs = [m for d in a.dirs for m in check_feature(Path(d))]

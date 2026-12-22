@@ -301,6 +301,16 @@ class Lint:
         out = self.root / ".factory" / "out"
         for p in sorted(out.glob("*/summary.md")) if out.is_dir() else []:
             self.summary(p)
+        cat = self.root / "docs" / "scripts.md"
+        if cat.exists():
+            self.catalog(cat)
+
+    def catalog(self, p: Path) -> None:
+        """Project script catalog (REQ-SCR-013): every listed script must exist."""
+        for i, line in enumerate(p.read_text().splitlines(), start=1):
+            m = re.match(r"^\|\s*`([^`]+)`\s*\|", line)
+            if m and not (self.root / m.group(1).split()[0]).exists():
+                self.err(p, i, "CAT001", f"script {m.group(1)} is listed but does not exist (REQ-SCR-013)")
 
     def run_paths(self, paths: list[str]) -> None:
         done: set[Path] = set()

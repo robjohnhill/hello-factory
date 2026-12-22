@@ -25,6 +25,9 @@ not write this code. Be rigorous and specific.
 - Each dev task has unit tests, and they test behaviour.
 - Files changed outside each task's `Files:` list.
 - Needless complexity or duplication.
+- Script-first (REQ-SCR-012): **BLOCKING** if a task did by hand, or documents as
+  manual steps, an operation that will be repeated and should be a script; or if a
+  `docs/scripts.md` row points to a missing script, or a new script has no row.
 
 ## Output
 Append to `review-code.md` a section `## Attempt N` with findings, each

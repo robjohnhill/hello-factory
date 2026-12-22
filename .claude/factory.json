@@ -114,5 +114,12 @@
       ],
       "task_flag": "risky"
     }
+  },
+  "ci": {
+    "setup": [
+      "- run: pip install -r requirements-dev.txt"
+    ],
+    "allowed_tools_extra": "Bash(PYTHONPATH=src python3:*),Bash(behave:*),Bash(PYTHONPATH=src behave:*)",
+    "claude_credential": "subscription"
   }
 }

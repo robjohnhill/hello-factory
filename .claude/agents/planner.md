@@ -27,6 +27,11 @@ Approved `requirements.md`, `acceptance.feature` and `design.md`; the repository
   - Flags: complex        # optional: runs on the stronger model
 ```
 
+## Project scripts (REQ-SCR-010)
+For every **new** script in the design's Project scripts section, create a dev task
+whose `Files:` include the script, its unit test, and `docs/scripts.md` (the catalog
+row). Schedule script tasks early: other tasks and the test engineer can use them.
+
 ## Maximise parallelism (the factory runs every ready task with disjoint Files at once)
 - Keep dependencies to what is truly required. Dev and test tracks should not
   depend on each other: both work from the specs.

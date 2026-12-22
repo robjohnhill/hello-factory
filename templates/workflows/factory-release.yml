@@ -145,25 +145,19 @@ jobs:
         with: { name: phase-P09-scan, path: .factory/out/, include-hidden-files: true }
 
   notes:
-    # Release notes are drafted in parallel with build, deploy and tests (REQ-PIPE-006).
+    # Release notes by script, in parallel with build, deploy and tests (REQ-SCR-006, REQ-PIPE-006).
     needs: version
     runs-on: ubuntu-latest
     timeout-minutes: 5                # REQ-NFR-005
-    env:
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # subscription (claude setup-token)
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}               # or API billing; ignored if the token is set
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
-      - name: Release agent drafts notes
-        continue-on-error: true
-        run: |
-          [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
-          mkdir -p .factory/out/notes
-          # The prompt goes right after -p: --allowedTools/--disallowedTools take several values.
-          claude -p "Mode A. Version ${{ needs.version.outputs.version }}, previous tag '${{ needs.version.outputs.since }}'. Write .factory/out/notes/notes.md." \
-            --agent release --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS"
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Release notes from features and commits (no model)
+        run: >
+          python3 scripts/release_notes.py --version "${{ needs.version.outputs.version }}"
+          --since "${{ needs.version.outputs.since }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: notes, path: .factory/out/notes/, include-hidden-files: true, if-no-files-found: ignore }
@@ -337,12 +331,17 @@ jobs:
       - run: npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"
       - uses: actions/download-artifact@v4
         with: { pattern: phase-*, path: .factory/out, merge-multiple: true }
-      - name: Agents summarise each phase in parallel
+      - name: Summaries - script for passed phases, agent only to explain failures (REQ-SCR-005)
         run: |
           [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
           gh label create factory --color 5319e7 --force >/dev/null 2>&1 || true
           for d in .factory/out/P*/; do
             [ -f "$d/facts.json" ] || continue
+            result=$(jq -r .result "$d/facts.json")
+            if [ "$result" = PASS ] || [ "$result" = SKIPPED ]; then
+              python3 scripts/phase_summary.py render "$d" --auto-narrative >/dev/null
+              continue
+            fi
             python3 scripts/phase_summary.py render "$d" >/dev/null
             owner=$(jq -r .owner "$d/facts.json")
             ( timeout 300 claude -p "Mode B. Release v$FACTORY_VERSION. Phase directory: $d. Fill in the narrative of $d/summary.md from facts.json and the logs. For failures, follow your failure instructions." \

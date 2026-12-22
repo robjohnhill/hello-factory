@@ -31,7 +31,6 @@ concurrency:
 
 env:
   CLAUDE_CODE_VERSION: "2.1.266"     # pin; bump deliberately
-  CLAUDE_ORCHESTRATOR_MODEL: sonnet   # the long /factory session mostly routes and runs scripts; agents set their own models
   # Headless runs can't answer permission prompts, and the project's settings.json rules
   # don't apply there, so the tools are passed explicitly. Pushing, gh, curl and web stay denied;
   # the runner holds no push credential either (REQ-AUTO-016).
@@ -113,7 +112,7 @@ jobs:
             --link "$RUN_URL" --link "${{ github.server_url }}/${{ github.repository }}/issues/$ISSUE"
           gh issue edit "$ISSUE" --add-label "factory:needs-human"
 
-      - name: Headless factory run
+      - name: Factory driver (script; models only for phase agents)
         id: claude
         if: steps.start.outputs.action != 'ignore' && steps.budget.outputs.exhausted != 'true'
         continue-on-error: true
@@ -123,17 +122,17 @@ jobs:
           FACTORY_ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
           [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
-          claude -p "/factory ${{ steps.start.outputs.skill_args }}" \
-            --model "$CLAUDE_ORCHESTRATOR_MODEL" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
-            --max-budget-usd "${{ steps.budget.outputs.usd }}" \
-            --output-format json > "$FACTORY_OUT/claude.json"
+          # A script drives P1-P7 (ADR-0007); it calls claude only for the phase agents.
+          # Exit 10 (waiting at a gate) and 20 (stopped) are handled by the Finish step.
+          python3 scripts/factory_run.py ${{ steps.start.outputs.skill_args }} \
+            --budget "${{ steps.budget.outputs.usd }}" --labels "$FACTORY_ISSUE_LABELS" || echo "driver exit $?"
 
       - name: Record cost
         if: always() && steps.claude.outcome != 'skipped' && steps.start.outputs.action != 'ignore'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_BOT_TOKEN }}
         run: |
-          python3 scripts/cost_ledger.py record --feature "${{ steps.start.outputs.dir }}" \
+          python3 scripts/cost_ledger.py record --month-only --feature "${{ steps.start.outputs.dir }}" \
             --result-json "$FACTORY_OUT/claude.json" --run "$GITHUB_RUN_ID"
 
       - name: Finish - push, open PR with auto-merge, wait for a human, or alert
@@ -227,7 +226,7 @@ jobs:
           gh label create "${{ steps.plan.outputs.label }}" --color fbca04 --force >/dev/null 2>&1 || true
           gh pr edit "${{ steps.plan.outputs.pr }}" --add-label "${{ steps.plan.outputs.label }}"
 
-      - name: Headless CI fix
+      - name: CI fix (script routes the failure to one agent)
         id: claude
         if: steps.plan.outputs.action == 'fix' && steps.budget.outputs.exhausted != 'true'
         continue-on-error: true
@@ -236,16 +235,15 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}               # or API billing; ignored if the token is set
         run: |
           [ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" ] || unset ANTHROPIC_API_KEY   # subscription wins: never bill the API
-          claude -p "/factory --autopilot specs/$ID --fix-ci $FACTORY_OUT/ci-failed.log" \
-            --model "$CLAUDE_ORCHESTRATOR_MODEL" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" --max-budget-usd "${{ steps.budget.outputs.usd }}" \
-            --output-format json > "$FACTORY_OUT/claude.json"
+          python3 scripts/factory_run.py "specs/$ID" --autopilot --fix-ci "$FACTORY_OUT/ci-failed.log" \
+            --budget "${{ steps.budget.outputs.usd }}" || echo "driver exit $?"
 
       - name: Record cost and push the fix
         if: steps.claude.outcome == 'success' || steps.claude.outcome == 'failure'
         env:
           GH_TOKEN: ${{ secrets.FACTORY_BOT_TOKEN }}
         run: |
-          python3 scripts/cost_ledger.py record --feature "specs/$ID" --result-json "$FACTORY_OUT/claude.json" --run "$GITHUB_RUN_ID"
+          python3 scripts/cost_ledger.py record --month-only --feature "specs/$ID" --result-json "$FACTORY_OUT/claude.json" --run "$GITHUB_RUN_ID"
           python3 scripts/autopilot.py push --branch "$BRANCH" \
             --message "fix($ID): automatic CI fix attempt ${{ steps.plan.outputs.attempt }}"
 
