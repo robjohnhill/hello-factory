@@ -238,3 +238,4 @@
 - 2026-12-22T14:52:58+00:00 next: P1
 - 2026-12-22T14:52:58+00:00 P1: start analyst, cap 7.93
 - 2026-12-22T14:53:12+00:00 P1: analyst ok cost 0.04
+- 2026-12-22T14:53:12+00:00 STOP LOOP: too many steps without finishing
