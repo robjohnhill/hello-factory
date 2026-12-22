@@ -20,7 +20,7 @@ Rules (REQ-PLN-*):
 - `REQ-<AREA>-*` covers every requirement in an area.
 -->
 
-- [ ] **T1: Port resolution** `REQ-HTTP-004`
+- [x] **T1: Port resolution** `REQ-HTTP-004`
   - Track: dev
   - Files: src/hello/config.py, tests/test_config.py
   - Depends on: none
