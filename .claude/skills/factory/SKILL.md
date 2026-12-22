@@ -182,6 +182,9 @@ independent, so run them in parallel as background commands where possible).
 ## Step 8: P6 ∥ P7 Parallel reviews
 **In one message**, start `code-reviewer` and `test-reviewer` (fresh contexts):
 "Feature folder: `<dir>`, branch `<branch>`, base `<base_branch>`. Review attempt <N>."
+Reviewers run on Sonnet. Pass `model: "opus"` to both when the feature is
+high-risk (`python3 scripts/risk_check.py --diff origin/<base_branch> --feature <dir>`
+reports `"risky": true`) or any task in `tasks.md` is flagged `complex`.
 Read the last `VERDICT:` line of `review-code.md` and `review-test.md`.
 - FAIL from code review: start a `developer` with "Fix the BLOCKING findings in
   `<dir>/review-code.md` attempt <N>", re-run the suite, and re-run **only** the

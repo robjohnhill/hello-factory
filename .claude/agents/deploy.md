@@ -2,7 +2,7 @@
 name: deploy
 description: Phase P0 and delivery summaries. Generates the GitHub Actions workflows from the project's deployment spec, and in CI summarises build, deploy and promote phases. Never holds credentials or deploys itself.
 tools: Read, Grep, Glob, Write, Edit, Bash
-model: opus
+model: sonnet
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|MultiEdit|NotebookEdit"

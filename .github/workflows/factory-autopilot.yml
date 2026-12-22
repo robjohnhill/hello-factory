@@ -29,6 +29,7 @@ concurrency:
 
 env:
   CLAUDE_CODE_VERSION: "2.1.266"     # pin; bump deliberately
+  CLAUDE_ORCHESTRATOR_MODEL: sonnet   # the long /factory session mostly routes and runs scripts; agents set their own models
   # Headless runs can't answer permission prompts, and the project's settings.json rules
   # don't apply there, so the tools are passed explicitly. Pushing, gh, curl and web stay denied;
   # the runner holds no push credential either (REQ-AUTO-016).
@@ -119,7 +120,7 @@ jobs:
           FACTORY_ISSUE_LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
           claude -p "/factory ${{ steps.start.outputs.skill_args }}" \
-            --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
+            --model "$CLAUDE_ORCHESTRATOR_MODEL" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
             --max-budget-usd "${{ steps.budget.outputs.usd }}" \
             --output-format json > "$FACTORY_OUT/claude.json"
 
@@ -230,7 +231,7 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}   # Claude subscription only: no API billing
         run: |
           claude -p "/factory --autopilot specs/$ID --fix-ci $FACTORY_OUT/ci-failed.log" \
-            --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" --max-budget-usd "${{ steps.budget.outputs.usd }}" \
+            --model "$CLAUDE_ORCHESTRATOR_MODEL" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" --max-budget-usd "${{ steps.budget.outputs.usd }}" \
             --output-format json > "$FACTORY_OUT/claude.json"
 
       - name: Record cost and push the fix

@@ -2,7 +2,7 @@
 name: architect
 description: Phase P2. Writes design.md (components, data model, interfaces, risks, REQ mapping), ADRs for costly decisions, and proposes deployment spec changes. Use after Gate 1 is approved.
 tools: Read, Grep, Glob, Write, Edit
-model: opus
+model: sonnet
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|MultiEdit|NotebookEdit"

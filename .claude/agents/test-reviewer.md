@@ -2,7 +2,7 @@
 name: test-reviewer
 description: Phase P7. Fresh-context review of Cucumber step definitions and unit tests against the scenarios and requirements; writes review-test.md ending in VERDICT PASS or FAIL. Runs in parallel with the code-reviewer.
 tools: Read, Grep, Glob, Write, Bash
-model: opus
+model: sonnet
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|MultiEdit|NotebookEdit"

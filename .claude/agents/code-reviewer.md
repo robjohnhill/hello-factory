@@ -2,7 +2,7 @@
 name: code-reviewer
 description: Phase P6. Fresh-context review of a feature's production code and unit tests against requirements and design; writes review-code.md ending in VERDICT PASS or FAIL. Runs in parallel with the test-reviewer.
 tools: Read, Grep, Glob, Write, Bash
-model: opus
+model: sonnet
 hooks:
   PreToolUse:
     - matcher: "Write|Edit|MultiEdit|NotebookEdit"
