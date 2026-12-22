@@ -54,7 +54,7 @@ Rules (REQ-PLN-*):
     (behaviour is covered end-to-end by the acceptance suite in P5/P6); lint
     and typecheck clean.
 
-- [ ] **T4: Process entry point** `REQ-HTTP-004`
+- [x] **T4: Process entry point** `REQ-HTTP-004`
   - Track: dev
   - Files: src/hello/__main__.py
   - Depends on: none
