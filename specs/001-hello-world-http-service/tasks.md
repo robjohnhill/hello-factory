@@ -31,7 +31,7 @@ Rules (REQ-PLN-*):
     boundaries `"1"` and `"65535"` are accepted; `HOST == "0.0.0.0"` and
     `DEFAULT_PORT == 8080`; lint and typecheck clean.
 
-- [ ] **T2: Request-to-response core** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003`
+- [x] **T2: Request-to-response core** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003`
   - Track: dev
   - Files: src/hello/__init__.py, src/hello/app.py, tests/test_app.py
   - Depends on: none
