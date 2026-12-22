@@ -304,6 +304,25 @@ class Lint:
         cat = self.root / "docs" / "scripts.md"
         if cat.exists():
             self.catalog(cat)
+        rules = self.root / "docs" / "factory-rules.md"
+        if rules.exists():
+            self.rules(rules)
+
+    def rules(self, p: Path) -> None:
+        """Owner rules (REQ-SPEC-009): every cited REQ-ID and ADR must exist."""
+        known = {r.id for d in fl.feature_dirs(self.root) if (d / "requirements.md").exists()
+                 for r in fl.parse_requirements((d / "requirements.md").read_text())}
+        adr_dir = self.root / "docs" / "architecture" / "adr"
+        for i, line in enumerate(p.read_text().splitlines(), start=1):
+            for m in fl.REQ_ID_RE.finditer(line):
+                if m.group(0) not in known:
+                    self.err(p, i, "RUL001", f"rule cites unknown {m.group(0)} (REQ-SPEC-009)")
+            for m in re.finditer(r"\bADR-(\d{4})\b", line):
+                if not list(adr_dir.glob(f"{m.group(1)}-*.md")):
+                    self.err(p, i, "RUL001", f"rule cites unknown ADR-{m.group(1)} (REQ-SPEC-009)")
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            if re.match(r"^R\d+$", cells[0]) and len(cells) >= 4 and not cells[-1]:
+                self.err(p, i, "RUL002", "rule has no enforcement listed (REQ-SPEC-009)")
 
     def catalog(self, p: Path) -> None:
         """Project script catalog (REQ-SCR-013): every listed script must exist."""

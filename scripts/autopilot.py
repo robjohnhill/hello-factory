@@ -153,10 +153,9 @@ def approve_waiting(root: Path, d: Path, user: str) -> dict:
     if gate is None:
         return {"approved": [], "note": f"nothing waiting for approval (next {st['next']})"}
     done = []
-    for name in fs.GATE_FILES[gate]:
-        if (d / name).exists():
-            fs.cmd_approve(d, name, user)
-            done.append(name)
+    for p in fs.gate_files(root, d, gate):
+        fs.cmd_approve(p.parent, p.name, user)
+        done.append(str(p.relative_to(root)))
     if gate == 2:
         for p in fs.draft_adrs(root):
             p.write_text(fl.set_front_matter(p.read_text(), {"status": "approved", "approved_by": user}))

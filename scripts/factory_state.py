@@ -182,11 +182,39 @@ def draft_adrs(root: Path) -> list[Path]:
     return [p for p in sorted(adr.glob("*.md")) if status_of(p) == "draft"] if adr.is_dir() else []
 
 
+def related_drafts(root: Path, d: Path) -> list[Path]:
+    """Earlier features' spec files this feature edited in place (REQ-SPEC-008): draft and
+    marked `revised: ... by <this feature>`. They are approved with this feature's Gate 1."""
+    out = []
+    for other in fl.feature_dirs(root):
+        if other.resolve() == d.resolve():
+            continue
+        for name in ("requirements.md", "acceptance.feature"):
+            p = other / name
+            if not p.exists():
+                continue
+            fm, _ = fl.parse_front_matter(p.read_text())
+            fm = fm or {}
+            if fm.get("status") == "draft" and d.name in str(fm.get("revised", "")):
+                out.append(p)
+    return out
+
+
+def gate_files(root: Path, d: Path, gate: int) -> list[Path]:
+    files = [d / n for n in GATE_FILES[gate] if (d / n).exists()]
+    if gate == 1:
+        files += related_drafts(root, d)
+    return files
+
+
 def gate_decision(root: Path, d: Path, gate: int, labels: list[str], lint: list[str] | None = None) -> dict:
     """Pure decision for REQ-AUTO-004/008/009: lint clean + critic PASS + no risk."""
     import risk_check  # local import: same directory
     reasons: list[str] = []
-    lint = lint_problems(root, d) if lint is None else lint
+    if lint is None:
+        lint = lint_problems(root, d)
+        for other in {p.parent for p in related_drafts(root, d)} if gate == 1 else ():
+            lint += lint_problems(root, other)
     if lint:
         reasons.append(f"spec lint: {len(lint)} problem(s)")
     rp = d / "review-spec.md"
@@ -215,10 +243,9 @@ def cmd_autogate(root: Path, d: Path, gate: int, labels: list[str]) -> tuple[dic
         wait.write_text(json.dumps(res, indent=2) + "\n")
         return res, WAIT_EXIT
     approved = []
-    for name in GATE_FILES[gate]:
-        if (d / name).exists():
-            cmd_approve(d, name, AUTOPILOT_USER)
-            approved.append(name)
+    for p in gate_files(root, d, gate):
+        cmd_approve(p.parent, p.name, AUTOPILOT_USER)
+        approved.append(str(p.relative_to(root)))
     if gate == 2:
         for p in draft_adrs(root):
             p.write_text(fl.set_front_matter(p.read_text(), {"status": "approved", "approved_by": AUTOPILOT_USER}))

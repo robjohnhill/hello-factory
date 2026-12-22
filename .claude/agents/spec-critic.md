@@ -31,9 +31,11 @@ going through without a human, not to polish wording.
 - Do the scenarios exercise each requirement, including failure paths? Is at
   least one critical path tagged `@smoke`?
 - Are there conflicts with each other or with existing behaviour? If this feature
-  changes behaviour an earlier feature specified, are **all** earlier scenarios that
-  no longer hold tagged `@superseded`, and are the replaced requirements annotated
-  "Superseded by …" (REQ-SPEC-008)? A missing one is BLOCKING.
+  changes behaviour an earlier feature specified, were **all** affected earlier
+  requirements and scenarios edited in place to the new behaviour, with their
+  REQ-IDs kept and `revised: … by <this feature>` added (REQ-SPEC-008)? An earlier
+  scenario that still asserts the old behaviour, or one that was skipped, tagged
+  out or deleted, is BLOCKING.
 
 ## Gate 2: design
 - Does the design satisfy every requirement, with interfaces the Test
@@ -45,9 +47,18 @@ going through without a human, not to polish wording.
 - `- QUESTION:` something only the requester or maintainer can decide
   (product intent, a business rule, a trade-off). Don't ask what you can
   check in the code.
-- `- BLOCKING:` a defect the author agent can fix without a human (ambiguity
-  with an obvious answer, a missing error case, a scenario that doesn't test
-  its requirement, design drift).
+- `- BLOCKING: <category>: <why>` a defect the author agent can fix without a
+  human, **only** in one of these categories (REQ-AUTO-018):
+  - `behaviour`: the feature would behave wrongly or incompletely (a missing
+    requirement or error case, design drift, a conflict with existing behaviour,
+    an earlier scenario still asserting old behaviour);
+  - `testability`: a requirement is ambiguous or unmeasurable, or a scenario
+    doesn't test its requirement;
+  - `safety`: security, data loss, compatibility, migration or rollback gaps.
+  Anything else is a `NOTE`, never BLOCKING: code comments, docstrings,
+  traceability references in comments, wording, formatting, metadata fields,
+  an incomplete file list in the design. Developers and reviewers handle those.
+  A BLOCKING line without one of the three categories is counted as a note.
 - `- RISK: <category>: <why>` when the feature touches a high-risk area even if
   the spec is good. Categories: `migrations`, `auth`, `payments`, `secrets`,
   `deployment`, `data-loss`, `privacy`, `breaking-change`, `security`.
@@ -65,7 +76,8 @@ sections):
 - RISK: <category>: …
 VERDICT: PASS | QUESTIONS | FAIL
 ```
-Exactly one `VERDICT:` line per section:
+Exactly one `VERDICT:` line per section (the gate script recomputes it from
+your findings, so it must agree with them):
 - `QUESTIONS` if there is at least one QUESTION;
 - otherwise `FAIL` if there is at least one BLOCKING;
 - otherwise `PASS` (RISK and NOTE lines may still be present).

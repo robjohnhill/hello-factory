@@ -43,8 +43,8 @@ staging `tests` command starts the same digest again before testing.
 ## Health, tests and smoke
 
 - Healthy: `GET /health` returns 200 within 30 seconds.
-- Staging: every scenario not tagged `@manual` or `@superseded`, run with behave.
-- Production smoke: scenarios tagged `@smoke`, except `@superseded` ones. On success the digest is
+- Staging: every scenario not tagged `@manual`, run with behave.
+- Production smoke: scenarios tagged `@smoke`. On success the digest is
   tagged `last-good-production`.
 
 ## Rollback
@@ -98,7 +98,7 @@ name = "staging"
 url = "http://localhost:8080"
 deploy = "bash deploy/sim_env.sh deploy"
 health = "bash deploy/sim_env.sh health"
-tests = '''bash deploy/sim_env.sh ensure && behave specs --tags='not @manual and not @superseded' -f json -o "$FACTORY_PHASE_DIR/cucumber.json" -f progress'''
+tests = '''bash deploy/sim_env.sh ensure && behave specs --tags='not @manual' -f json -o "$FACTORY_PHASE_DIR/cucumber.json" -f progress'''
 rollback = "bash deploy/sim_env.sh rollback"
 secrets = ["GITHUB_TOKEN"]
 
@@ -108,7 +108,7 @@ production = true
 url = "http://localhost:8080"
 deploy = "bash deploy/sim_env.sh deploy"
 health = "bash deploy/sim_env.sh health"
-smoke = '''behave specs --tags='@smoke and not @manual and not @superseded' -f json -o "$FACTORY_PHASE_DIR/cucumber.json" -f progress && bash deploy/sim_env.sh mark-good'''
+smoke = '''behave specs --tags='@smoke and not @manual' -f json -o "$FACTORY_PHASE_DIR/cucumber.json" -f progress && bash deploy/sim_env.sh mark-good'''
 rollback = "bash deploy/sim_env.sh rollback"
 secrets = ["GITHUB_TOKEN"]
 ```

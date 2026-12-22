@@ -26,15 +26,16 @@ It prints one JSON line at the end (`exit`, `dir`, `agent_runs`, `spent_usd`);
 progress is in `<dir>/phases/run-log.txt`. Act on the exit code:
 
 ## 2. Exit 10: a gate is waiting for the user
-Read `<dir>/phases/gate-wait.json` (`gate`, `files`). Show the user:
+Read `<dir>/phases/gate-wait.json` (`gate`, `files`: paths from the repo root; at Gate 1
+they include earlier features' specs this feature edited in place). Show the user:
 - Gate 1: the number of requirements and scenarios, the REQ-IDs with one-line
   titles, the `@smoke` scenarios, and any open questions in the files.
 - Gate 2: the components, interfaces, new ADRs, any `docs/deployment/deployment.md`
   change (show the diff), project scripts in the design, and top risks.
 
 Ask: approve, or reject with feedback.
-- **Approve:** for each file in `files`:
-  `python3 scripts/factory_state.py approve <dir> <file> <git user.name>`.
+- **Approve:** for each path in `files`:
+  `python3 scripts/factory_state.py approve <its folder> <its file name> <git user.name>`.
   At Gate 2 also approve draft ADRs and a changed deployment spec the user
   approved. Commit (`docs(spec): <id> gate <n> approved by <user>`), then run the
   driver again on `<dir>` (step 1).

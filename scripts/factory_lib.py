@@ -446,6 +446,7 @@ def autopilot_config(cfg: dict) -> dict:
 
 CRITIC_HEAD_RE = re.compile(r"^## Gate ([12]) attempt (\d+)\s*$", re.M)
 CRITIC_VERDICTS = ("PASS", "QUESTIONS", "FAIL")
+BLOCKING_CATEGORIES = ("behaviour", "testability", "safety")  # REQ-AUTO-018
 
 
 @dataclass
@@ -456,6 +457,8 @@ class CriticReview:
     questions: list[str] = field(default_factory=list)
     blocking: list[str] = field(default_factory=list)
     risks: list[tuple[str, str]] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)  # demoted BLOCKING findings
+    critic_verdict: str | None = None  # the critic's own VERDICT line
 
 
 def parse_critic(text: str, gate: int) -> CriticReview | None:
@@ -471,7 +474,8 @@ def parse_critic(text: str, gate: int) -> CriticReview | None:
         return None
     m, body = latest
     verdicts = re.findall(r"^VERDICT: (\S+)\s*$", body, re.M)
-    rv = CriticReview(gate, int(m.group(2)), verdicts[-1] if verdicts else None)
+    raw = verdicts[-1] if verdicts else None
+    rv = CriticReview(gate, int(m.group(2)), None, critic_verdict=raw)
     for line in body.splitlines():
         s = re.match(r"^\s*-\s+(QUESTION|BLOCKING|RISK):\s*(.*)$", line)
         if not s:
@@ -480,8 +484,15 @@ def parse_critic(text: str, gate: int) -> CriticReview | None:
         if kind == "QUESTION":
             rv.questions.append(val)
         elif kind == "BLOCKING":
-            rv.blocking.append(val)
+            cat, _, why = val.partition(":")
+            if cat.strip().lower() in BLOCKING_CATEGORIES and why.strip():
+                rv.blocking.append(val)
+            else:
+                rv.notes.append(val)  # not behaviour/testability/safety: a note
         else:
             cat, _, why = val.partition(":")
             rv.risks.append((cat.strip() or "unspecified", why.strip()))
+    # REQ-AUTO-018: the script, not the critic, derives the verdict from the findings.
+    if raw is not None:
+        rv.verdict = "QUESTIONS" if rv.questions else "FAIL" if rv.blocking else "PASS"
     return rv

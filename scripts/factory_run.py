@@ -317,9 +317,12 @@ class Driver:
         self.agent("spec-critic", f"Feature folder: `{self.rel}`. Gate {g} attempt {n}.", phase=f"GATE{g}",
                    model="opus")
         rv = fl.parse_critic(rp.read_text(), g)
+        if rv and rv.notes:
+            self.log(f"GATE{g}: {len(rv.notes)} uncategorised BLOCKING finding(s) counted as notes (REQ-AUTO-018)")
         if rv and rv.verdict == "FAIL" and may_rework(rp.read_text(), g):
-            self.agent(author, f"Feature folder: `{self.rel}`. Fix the BLOCKING findings in the last "
-                               f"`## Gate {g}` section of `{self.rel}/review-spec.md`. Change nothing else.",
+            self.agent(author, f"Feature folder: `{self.rel}`. Fix the `BLOCKING: behaviour|testability|safety:` "
+                               f"findings in the last `## Gate {g}` section of `{self.rel}/review-spec.md`. "
+                               f"Change nothing else.",
                        phase=f"GATE{g}")
             self.lint_or_fix(author, f"GATE{g}")
             self.agent("spec-critic", f"Feature folder: `{self.rel}`. Gate {g} attempt {n + 1}.",
@@ -333,17 +336,18 @@ class Driver:
         return None
 
     def human_gate(self, g: int) -> int | None:
+        files = [str(p.relative_to(self.root)) for p in fs.gate_files(self.root, self.d, g)]
         wait = {"gate": g, "approved": False, "reasons": ["human approval required (autopilot off)"],
-                "questions": [], "files": list(fs.GATE_FILES[g])}
+                "questions": [], "files": files}
         if not self.interactive:
             (self.d / "phases" / "gate-wait.json").write_text(json.dumps(wait, indent=2) + "\n")
             return EXIT_WAIT
-        print(f"\nGate {g}: review {', '.join(f'{self.rel}/{f}' for f in fs.GATE_FILES[g])}", file=sys.stderr)
+        print(f"\nGate {g}: review {', '.join(files)}", file=sys.stderr)
         ans = input("Approve? [y = approve / anything else = feedback]: ").strip()
         if ans.lower() in ("y", "yes"):
             user = self.git("config", "user.name", check=False).strip() or "human"
-            for f in fs.GATE_FILES[g]:
-                fs.cmd_approve(self.d, f, user)
+            for p in fs.gate_files(self.root, self.d, g):
+                fs.cmd_approve(p.parent, p.name, user)
             self.commit(f"docs(spec): {self.d.name} gate {g} approved by {user}")
             self.ensure_gate_summary(g)
             return None
