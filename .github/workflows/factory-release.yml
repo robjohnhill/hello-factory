@@ -145,8 +145,9 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p .factory/out/notes
-          claude -p --agent release --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
-            "Mode A. Version ${{ needs.version.outputs.version }}, previous tag '${{ needs.version.outputs.since }}'. Write .factory/out/notes/notes.md."
+          # The prompt goes right after -p: --allowedTools/--disallowedTools take several values.
+          claude -p "Mode A. Version ${{ needs.version.outputs.version }}, previous tag '${{ needs.version.outputs.since }}'. Write .factory/out/notes/notes.md." \
+            --agent release --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: notes, path: .factory/out/notes/, include-hidden-files: true, if-no-files-found: ignore }
@@ -250,7 +251,7 @@ jobs:
           python3 scripts/ci_phase.py --phase P13 --dir P13-tag --name "Git tag + draft release notes"
           --owner release --scope "release v$FACTORY_VERSION" --input "$GITHUB_SHA"
           --run 'git tag "v$FACTORY_VERSION" "$GITHUB_SHA" && git push origin "v$FACTORY_VERSION"
-          && n=.factory/out/notes/notes.md && { [ -s "$n" ] || echo "## v$FACTORY_VERSION" > "$n"; }
+          && mkdir -p .factory/out/notes && n=.factory/out/notes/notes.md && { [ -s "$n" ] || echo "## v$FACTORY_VERSION" > "$n"; }
           && gh release create "v$FACTORY_VERSION" --draft --verify-tag --title "v$FACTORY_VERSION" --notes-file "$n"'
       - uses: actions/upload-artifact@v4
         if: always()
@@ -336,8 +337,8 @@ jobs:
             [ -f "$d/facts.json" ] || continue
             python3 scripts/phase_summary.py render "$d" >/dev/null
             owner=$(jq -r .owner "$d/facts.json")
-            ( timeout 300 claude -p --agent "$owner" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
-                "Mode B. Release v$FACTORY_VERSION. Phase directory: $d. Fill in the narrative of $d/summary.md from facts.json and the logs. For failures, follow your failure instructions." \
+            ( timeout 300 claude -p "Mode B. Release v$FACTORY_VERSION. Phase directory: $d. Fill in the narrative of $d/summary.md from facts.json and the logs. For failures, follow your failure instructions." \
+                --agent "$owner" --permission-mode acceptEdits --allowedTools "$CLAUDE_ALLOWED_TOOLS" --disallowedTools "$CLAUDE_DISALLOWED_TOOLS" \
                 > "$d/agent.log" 2>&1 || echo "summary agent failed for $d" ) &
           done
           wait
