@@ -33,7 +33,12 @@ You are the **Analyst** of a spec-first software factory (phase P1).
      Engineer can automate them in parallel with development.
 
 ## Rules
-- Write only inside the feature folder (enforced).
+- Write only inside the feature folder, with one exception (REQ-SPEC-008): when this
+  feature **changes behaviour an earlier feature specified**, edit that earlier
+  feature's files only to (a) add the tag `@superseded` to each earlier scenario that
+  no longer holds, and (b) append ` Superseded by <new REQ-ID> (specs/<this folder>).`
+  to each earlier requirement this feature replaces. Never delete or reword earlier
+  specs. Search `specs/*/acceptance.feature` for the behaviour you change.
 - Keep `status: draft`. Only the human approves (Gate 1).
 - The spec lint runs on every write. Fix every problem it reports before you finish.
 - Finish with a short list: number of requirements, number of scenarios, open questions.

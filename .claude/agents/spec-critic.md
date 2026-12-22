@@ -30,7 +30,10 @@ going through without a human, not to polish wording.
   who may do what?
 - Do the scenarios exercise each requirement, including failure paths? Is at
   least one critical path tagged `@smoke`?
-- Are there conflicts with each other or with existing behaviour?
+- Are there conflicts with each other or with existing behaviour? If this feature
+  changes behaviour an earlier feature specified, are **all** earlier scenarios that
+  no longer hold tagged `@superseded`, and are the replaced requirements annotated
+  "Superseded by …" (REQ-SPEC-008)? A missing one is BLOCKING.
 
 ## Gate 2: design
 - Does the design satisfy every requirement, with interfaces the Test
