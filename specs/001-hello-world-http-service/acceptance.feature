@@ -1,6 +1,6 @@
 # id: 001-hello-world-http-service
 # title: Hello world HTTP service: Acceptance scenarios
-# status: approved
+# status: implemented
 # owner:
 # approved_by: autopilot
 # supersedes:
