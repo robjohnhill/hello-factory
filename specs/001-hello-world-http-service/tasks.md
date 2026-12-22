@@ -66,7 +66,7 @@ Rules (REQ-PLN-*):
     tests (covered end-to-end by the acceptance suite); lint and typecheck
     clean.
 
-- [ ] **T5: Step definitions for the HTTP scenarios** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003` `REQ-HTTP-004`
+- [x] **T5: Step definitions for the HTTP scenarios** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003` `REQ-HTTP-004`
   - Track: test
   - Files: specs/steps/http_steps.py
   - Depends on: none
