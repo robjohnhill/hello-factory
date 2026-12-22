@@ -42,7 +42,7 @@ Rules (REQ-PLN-*):
     match design.md section 3; `src/hello/__init__.py` is empty; lint and
     typecheck clean.
 
-- [ ] **T3: HTTP transport adapter** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003` `REQ-HTTP-004`
+- [x] **T3: HTTP transport adapter** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003` `REQ-HTTP-004`
   - Track: dev
   - Files: src/hello/server.py
   - Depends on: none
