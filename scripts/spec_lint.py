@@ -151,15 +151,7 @@ class Lint:
 
     def revised_reqs(self, d: Path) -> list:
         """Requirements of earlier features whose `revised:` names this feature (REQ-SPEC-010)."""
-        out = []
-        for other in fl.feature_dirs(self.root):
-            p = other / "requirements.md"
-            if other.resolve() == d.resolve() or not p.exists():
-                continue
-            fm, _ = fl.parse_front_matter(p.read_text())
-            if d.name in str((fm or {}).get("revised", "")):
-                out += fl.parse_requirements(p.read_text())
-        return out
+        return fl.revised_requirements(self.root, d)
 
     def tasks(self, tp: Path, ids: list[str], functional: list[str], tagged: set[str]) -> None:
         text = tp.read_text()

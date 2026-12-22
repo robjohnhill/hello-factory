@@ -265,6 +265,19 @@ def feature_dirs(root: Path) -> list[Path]:
     return sorted(p for p in specs.iterdir() if p.is_dir() and FEATURE_DIR_RE.match(p.name))
 
 
+def revised_requirements(root: Path, d: Path) -> list:
+    """Requirements of earlier features whose `revised:` names feature `d` (REQ-SPEC-010)."""
+    out = []
+    for other in feature_dirs(root):
+        p = other / "requirements.md"
+        if other.resolve() == d.resolve() or not p.exists():
+            continue
+        fm, _ = parse_front_matter(p.read_text())
+        if d.name in str((fm or {}).get("revised", "")):
+            out += parse_requirements(p.read_text())
+    return out
+
+
 def phase_num(phase: str) -> int:
     m = re.match(r"^P(\d{1,2})$", phase.strip())
     if not m:

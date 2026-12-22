@@ -88,6 +88,8 @@ def cmd_status(root: Path, d: Path) -> dict:
     res: dict = {"dir": str(d.relative_to(root)), "branch": f"factory/{d.name}"}
     rs, ds = status_of(req), status_of(des)
     real = [r for r in fl.parse_requirements(req.read_text())] if rs is not None else []
+    if not real and rs is not None:                 # a pure change of earlier behaviour (REQ-SPEC-010)
+        real = fl.revised_requirements(root, d)
     if rs is None or not real or any(r.placeholder for r in real):
         res["next"] = "P1"
     elif rs == "draft":

@@ -553,10 +553,15 @@ class Driver:
         try:
             if fix_ci:
                 return self.fix_ci(fix_ci)
+            prev = None
             for _ in range(80):                                   # hard stop against loops
                 st = fs.cmd_status(self.root, self.d)
                 nxt = st["next"]
                 self.log(f"next: {nxt}")
+                if nxt in ("P1", "P2", "P3") and nxt == prev:     # REQ-SCR-015: no progress
+                    raise Stop(EXIT_STOP, nxt, f"{nxt} ran but the feature did not advance",
+                               json.dumps(st)[:2000])
+                prev = nxt
                 if nxt == "P1":
                     self.p1()
                 elif nxt in ("GATE1", "GATE2"):
