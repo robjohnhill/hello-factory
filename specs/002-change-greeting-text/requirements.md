@@ -10,31 +10,37 @@ supersedes:
 # Change the greeting text: Requirements
 
 ## 1. Purpose
-<!-- Why this feature exists and who it is for. Two or three sentences. -->
+The greeting served at `GET /` must read `Hello from the software factory!` instead
+of `Hello, world!`. This feature only changes behaviour already specified by feature
+`001-hello-world-http-service`; it introduces no new externally visible behaviour of
+its own.
 
 ## 2. Scope
 ### In scope
-- 
+- The exact body text returned by `GET /`.
+
 ### Out of scope
-- 
+- `GET /health`, unknown-path handling, listen address/port, and any other
+  behaviour of `001-hello-world-http-service`: all unchanged.
+- Dockerfile and `deploy/` configuration (covered by the deployment spec).
 
 ## 3. Requirements (EARS)
-<!--
-One bullet per requirement, starting with a bold REQ-ID: REQ-<AREA>-<NNN>
-(AREA = 2-5 capital letters for this feature, e.g. PWR). Every requirement uses SHALL.
-Patterns:
-  Ubiquitous:   The system SHALL <response>.
-  Event:        WHEN <trigger>, the system SHALL <response>.
-  State:        WHILE <state>, the system SHALL <response>.
-  Unwanted:     IF <condition>, THEN the system SHALL <response>.
-  Optional:     WHERE <feature is included>, the system SHALL <response>.
-Non-functional requirements use AREA NFR.
--->
-- **REQ-XXX-001:** WHEN <trigger>, the system SHALL <response>.
+- none: this feature only changes earlier behaviour (see section 6).
 
 ## 4. Non-functional requirements
-- **REQ-NFR-001:** The system SHALL <measurable quality>.
+- none.
 
 ## 5. Open questions
-<!-- Anything the Analyst could not decide. The factory asks these before Gate 1. -->
 - none
+
+## 6. Changes to earlier features
+- `specs/001-hello-world-http-service/requirements.md`: `REQ-HTTP-001` revised so
+  the `GET /` body is exactly `Hello from the software factory!` (32 bytes) instead
+  of `Hello, world!` (13 bytes). REQ-ID and tag unchanged. Front-matter `status` set
+  to `draft` and `revised: 2026-12-22 by specs/002-change-greeting-text` added.
+- `specs/001-hello-world-http-service/acceptance.feature`: the "Greeting the
+  visitor" scenario (tagged `@smoke` `@REQ-HTTP-001` `@REQ-HTTP-004`) and the
+  "A query string does not change which path matched" scenario (tagged
+  `@REQ-HTTP-003`) now assert the body is exactly `Hello from the software
+  factory!`. Tags unchanged. Front-matter `status` set to `draft` and
+  `revised: 2026-12-22 by specs/002-change-greeting-text` added.

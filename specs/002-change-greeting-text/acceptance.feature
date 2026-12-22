@@ -5,16 +5,8 @@
 # approved_by:
 # supersedes:
 
-# Rules:
-# - At least one scenario per functional REQ-ID, tagged @REQ-<AREA>-<NNN>.
-# - Tag production-critical, side-effect-safe scenarios @smoke (they run in production, P15).
-# - Tag scenarios that cannot be automated @manual (excluded from CI runs).
-# - Describe behaviour through the interfaces in design.md, never internal code.
+# This feature only changes behaviour specified by 001-hello-world-http-service.
+# The revised scenarios live in specs/001-hello-world-http-service/acceptance.feature
+# (see this feature's requirements.md, section 6). No new scenarios here.
 
 Feature: Change the greeting text
-
-  @REQ-XXX-001
-  Scenario: <behaviour in one line>
-    Given <context>
-    When <action>
-    Then <observable outcome>

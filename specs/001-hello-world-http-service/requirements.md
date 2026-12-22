@@ -1,10 +1,11 @@
 ---
 id: 001-hello-world-http-service
 title: Hello world HTTP service
-status: implemented
+status: draft
 owner:
 approved_by: autopilot
 supersedes:
+revised: 2026-12-22 by specs/002-change-greeting-text
 ---
 
 # Hello world HTTP service: Requirements
@@ -49,7 +50,7 @@ Patterns:
   Optional:     WHERE <feature is included>, the system SHALL <response>.
 Non-functional requirements use AREA NFR.
 -->
-- **REQ-HTTP-001:** WHEN a client sends a GET request to path "/", the system SHALL respond with status code 200, header `Content-Type: text/plain; charset=utf-8`, and a body of exactly the 13 bytes `Hello, world!` (no leading or trailing whitespace or newline).
+- **REQ-HTTP-001:** WHEN a client sends a GET request to path "/", the system SHALL respond with status code 200, header `Content-Type: text/plain; charset=utf-8`, and a body of exactly the 32 bytes `Hello from the software factory!` (no leading or trailing whitespace or newline).
 - **REQ-HTTP-002:** WHEN a client sends a GET request to path "/health", the system SHALL respond with status code 200, header `Content-Type: text/plain; charset=utf-8`, and a body of exactly the 2 bytes `ok` (no leading or trailing whitespace or newline).
 - **REQ-HTTP-003:** WHEN a client sends a GET request to any path other than exactly "/" or "/health" (ignoring any query string, but not a trailing slash or a different case), the system SHALL respond with status code 404.
 - **REQ-HTTP-004:** WHEN the system starts, the system SHALL listen for HTTP connections on all network interfaces (bind address `0.0.0.0`) on the TCP port given by the `PORT` environment variable, or TCP port `8080` if `PORT` is not set.
