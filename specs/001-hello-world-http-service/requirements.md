@@ -1,7 +1,7 @@
 ---
 id: 001-hello-world-http-service
 title: Hello world HTTP service
-status: draft
+status: approved
 owner:
 approved_by: autopilot
 supersedes:

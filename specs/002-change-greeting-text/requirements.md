@@ -1,9 +1,9 @@
 ---
 id: 002-change-greeting-text
 title: Change the greeting text
-status: draft
+status: approved
 owner:
-approved_by:
+approved_by: autopilot
 supersedes:
 ---
 

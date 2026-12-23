@@ -1,8 +1,8 @@
 # id: 002-change-greeting-text
 # title: Change the greeting text: Acceptance scenarios
-# status: draft
+# status: approved
 # owner:
-# approved_by:
+# approved_by: autopilot
 # supersedes:
 
 # This feature only changes behaviour specified by 001-hello-world-http-service.
