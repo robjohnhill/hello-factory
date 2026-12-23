@@ -1,6 +1,6 @@
 # id: 002-change-greeting-text
 # title: Change the greeting text: Acceptance scenarios
-# status: approved
+# status: implemented
 # owner:
 # approved_by: autopilot
 # supersedes:
