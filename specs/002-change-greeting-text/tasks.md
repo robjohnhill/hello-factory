@@ -20,7 +20,7 @@ Rules (REQ-PLN-*):
 - `REQ-<AREA>-*` covers every requirement in an area.
 -->
 
-- [ ] **T1: Change the greeting literal** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003`
+- [x] **T1: Change the greeting literal** `REQ-HTTP-001` `REQ-HTTP-002` `REQ-HTTP-003`
   - Track: dev
   - Files: src/hello/app.py, tests/test_app.py
   - Depends on: none
