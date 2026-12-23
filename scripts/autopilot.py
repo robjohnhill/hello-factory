@@ -74,9 +74,9 @@ def find_feature(root: Path, issue: int, base: str) -> dict | None:
     needle = f"issue: #{issue}"
     refs = sh("git", "-C", str(root), "for-each-ref", "--format=%(refname:short)",
               "refs/remotes/origin/factory/", check=False).split()
-    for ref in refs:
-        hits = sh("git", "-C", str(root), "grep", "-l", "-F", "-x", needle, ref, "--", "specs/*/request.md",
-                  check=False).split()
+    for ref in refs:                                   # git grep has no -x: anchor the pattern instead
+        hits = sh("git", "-C", str(root), "grep", "-l", "-E", "-e", rf"^issue: #{issue}[[:space:]]*$", ref,
+                  "--", "specs/*/request.md", check=False).split()
         for h in hits:
             m = re.search(r"specs/(\d{3}-[^/]+)/request\.md$", h)
             if m:
