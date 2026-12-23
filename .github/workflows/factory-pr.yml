@@ -26,6 +26,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: python3 scripts/spec_lint.py
+      - run: python3 scripts/factory_conformance.py   # same factory as every project (REQ-UNI-003)
 
   unit:
     runs-on: ubuntu-latest
@@ -77,6 +78,7 @@ jobs:
                  | grep -oE '^specs/[0-9]{3}-[^/]+' | sort -u || true)
           if [ -z "$dirs" ]; then echo "No feature folders changed."; exit 0; fi
           python3 scripts/phase_summary.py check-feature $dirs
+          python3 scripts/feature_report.py check $dirs   # overall feature report is current (REQ-FRP-004)
 
   risk:
     # Autopilot: repeat the risk check on the PR's final diff (REQ-AUTO-011).

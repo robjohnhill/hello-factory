@@ -409,14 +409,18 @@ jobs:
         continue-on-error: true
         run: |
           python3 scripts/factory_state.py mark-released ${SINCE:+--since "$SINCE"}
-          if git diff --quiet; then exit 0; fi
+          # Feature reports cover P8-P16 too (REQ-FRP-003).
+          python3 scripts/feature_report.py release --version "$V" --facts .factory/out \
+            --repo "${{ github.repository }}" ${SINCE:+--since "$SINCE"}
+          if [ -z "$(git status --porcelain -- specs)" ]; then exit 0; fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git switch -c "factory/released-v$V"
-          git commit -am "chore(spec): mark features released in v$V"
+          git add -A specs
+          git commit -m "chore(spec): mark features released in v$V"
           git push origin "factory/released-v$V"
           pr=$(gh pr create --title "chore(spec): mark features released in v$V" \
-            --body "Sets spec status to \`released\` for features in v$V." --base "${{ github.event.repository.default_branch }}")
+            --body "Sets spec status to \`released\` and completes the feature reports (P8-P16) for features in v$V." --base "${{ github.event.repository.default_branch }}")
           if [ "${{ vars.FACTORY_AUTOPILOT }}" = on ]; then
             GH_TOKEN="${{ secrets.FACTORY_BOT_TOKEN }}" gh pr merge "$pr" --auto --squash || true
           fi

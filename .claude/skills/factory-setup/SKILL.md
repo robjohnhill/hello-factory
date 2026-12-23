@@ -9,6 +9,14 @@ argument-hint: "[--regenerate]"
 You are the orchestrator for P0. The **deploy** agent generates the workflows;
 you hold the gates and run the git and GitHub steps after asking the user.
 
+## 0. Embed the factory (REQ-UNI-001…004)
+From a committed software-factory checkout, run
+`python3 <factory>/scripts/factory_sync.py <project>`. It copies the managed set
+(scripts, agents, skills, hooks, templates, rules, guardrail settings), writes the
+managed `CLAUDE.md` block and `.claude/factory.lock.json`, and regenerates the
+workflows. Re-run it to update the project to a newer factory. Never edit managed
+files in the project: `scripts/factory_conformance.py` fails the PR if they drift.
+
 ## 1. Project config
 Read `.claude/factory.json`. If `commands.unit`, `lint`, `typecheck` or `cucumber`
 are empty or still the factory's own defaults, look at the repo (package.json,

@@ -36,6 +36,7 @@ import factory_lib as fl  # noqa: E402
 import factory_state as fs  # noqa: E402
 import cost_ledger  # noqa: E402
 import phase_summary  # noqa: E402
+import feature_report  # noqa: E402
 import risk_check  # noqa: E402
 
 EXIT_DONE, EXIT_WAIT, EXIT_STOP, EXIT_BUDGET = 0, 10, 20, 3
@@ -195,6 +196,7 @@ class Driver:
         self.out.mkdir(parents=True, exist_ok=True)
         self.runs = 0
         self._lock = threading.Lock()
+        self.started: dict[int, str] = {}  # stage number -> first agent start (feature report durations)
 
     # -------------------------------------------------- helpers
     def log(self, msg: str) -> None:
@@ -232,6 +234,8 @@ class Driver:
             raise Stop(EXIT_BUDGET, phase, f"budget exhausted (spent {self.budget.spent:.2f} of {self.budget.total:.2f})")
         cap = min(limit if limit is not None else self.budget.remaining(), self.budget.remaining())
         self.log(f"{phase}: start {name}{' (' + model + ')' if model else ''}, cap {cap:.2f}")
+        for n in feature_report.stages_of(name, phase):
+            self.started.setdefault(n, phase_summary.now())
         res = self.runner(name, prompt, cwd or self.root, model, cap)
         self.budget.charge(res.cost)
         with self._lock:
@@ -260,7 +264,8 @@ class Driver:
     def summary(self, n: int, name: str, owner: str, result: str = "PASS", gate: str = "auto",
                 metrics: dict | None = None) -> None:
         facts = {"phase": f"P{n}", "name": name, "scope": f"feature {self.d.name}", "owner": owner,
-                 "result": result, "started": phase_summary.now(), "finished": phase_summary.now(),
+                 "result": result, "started": self.started.get(n, phase_summary.now()),
+                 "finished": phase_summary.now(),
                  "input": self.git("rev-parse", "--short", "HEAD", check=False).strip(), "gate": gate,
                  "link": phase_summary.default_link(), "metrics": {k: str(v) for k, v in (metrics or {}).items()}}
         pdir = self.d / "phases"
@@ -268,6 +273,12 @@ class Driver:
         for old in pdir.glob(f"P{n:02d}-*.md"):
             old.unlink()
         (pdir / phase_summary.file_name(facts)).write_text(phase_summary.render(facts, auto=True))
+        feature_report.write(self.d)  # the feature report follows every stage (REQ-FRP-001)
+        step = os.environ.get("GITHUB_STEP_SUMMARY")
+        if step:  # each stage reports its progress in the run as it ends (REQ-FRP-002)
+            with self._lock, open(step, "a") as f:
+                f.write(f"- **P{n} {name}**: {result} ({', '.join(f'{k} {v}' for k, v in facts['metrics'].items())})\n")
+        self.log(f"P{n} {name}: {result}")
 
     def has_summary(self, n: int) -> bool:
         return n in fl.phase_summaries(self.d)
@@ -513,20 +524,15 @@ class Driver:
         if msgs:
             raise Stop(EXIT_STOP, "P7", "phase summaries incomplete", "\n".join(msgs))
         fs.cmd_set_status(self.d, "implemented")
+        report = feature_report.write(self.d)  # REQ-FRP-002: the PR body is the feature report
         self.commit(f"docs(spec): {self.d.name} implemented")
-        reqs = fl.parse_requirements((self.d / "requirements.md").read_text())
         title = (fl.parse_front_matter((self.d / "requirements.md").read_text())[0] or {}).get("title", self.d.name)
         title = re.sub(r":\s*Requirements$", "", title)
-        rows = []
-        for n, p in sorted(fl.phase_summaries(self.d).items()):
-            fm, _ = fl.parse_front_matter(p.read_text())
-            rows.append(f"| P{n} | {fm.get('name')} | {fm.get('result')} | {fm.get('gate')} |")
         (self.out / "pr-title.txt").write_text(f"feat: {title} ({self.d.name})\n")
         (self.out / "pr-body.md").write_text(
-            f"Feature `{self.d.name}`: {sum(r.functional for r in reqs)} functional requirements.\n\n"
-            f"| Phase | Name | Result | Gate |\n|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
-            f"Specs: `{self.rel}/`; traceability: `{self.rel}/traceability.md`. "
-            f"Model runs: {self.runs}, estimated cost {self.budget.spent:.2f} USD.\n")
+            report.read_text().replace("# Feature report: ", "## Feature report: ", 1)
+            + f"\nSpecs: `{self.rel}/`; traceability: `{self.rel}/traceability.md`. "
+            f"Model runs this session: {self.runs}, estimated cost {self.budget.spent:.2f} USD.\n")
         return EXIT_DONE
 
     def fix_ci(self, log: Path) -> int:
