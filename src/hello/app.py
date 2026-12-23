@@ -14,7 +14,7 @@ class Response(NamedTuple):
     content_type: str
 
 
-GREETING = Response(200, b"Hello, world!", "text/plain; charset=utf-8")
+GREETING = Response(200, b"Hello from the software factory!", "text/plain; charset=utf-8")
 HEALTH = Response(200, b"ok", "text/plain; charset=utf-8")
 NOT_FOUND = Response(404, b"Not Found", "text/plain; charset=utf-8")
 
