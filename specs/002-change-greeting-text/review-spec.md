@@ -41,3 +41,46 @@
   explicitly unchanged, and no ADR, `docs/deployment/deployment.md` or README hardcodes
   the greeting.
 VERDICT: PASS
+
+## Gate 2 attempt 1
+- NOTE: The design satisfies the only requirement in play (revised `REQ-HTTP-001`) and I
+  verified its central claim against the code rather than taking it on trust:
+  `src/hello/app.py:17` holds the single `GREETING` literal, `ROUTES["/"]` references that
+  constant, and `src/hello/server.py:22` sends
+  `Content-Length: str(len(response.body))`, so the 13 -> 32 byte change needs no second
+  edit. `GET /` is the only route affected; `HEALTH`, `NOT_FOUND`, `split_target`,
+  `hello.config` and `hello.__main__` are correctly declared untouched. Section 4.1 pins
+  exact status, `Content-Type` and body bytes, which is enough for the Test Engineer to
+  target, and section 4.3 is accurate: `specs/steps/http_steps.py:55`
+  (`the response body is exactly "{text}"`) already takes the text as a Gherkin argument,
+  so no step definition changes.
+- NOTE: The Gate 1 note about documentation drift is discharged. I re-read
+  `specs/001-hello-world-http-service/design.md`: sections 3 and 4.1 (lines 56, 73-74) now
+  read `Hello from the software factory!` / 32 body bytes with a
+  `revised by specs/002-change-greeting-text` marker, front matter is `status: draft` with
+  `revised: 2026-12-22 by specs/002-change-greeting-text`, and it was edited in place with
+  REQ-IDs kept (REQ-SPEC-008). `git grep "Hello, world!"` now leaves only `src/hello/app.py`,
+  `tests/test_app.py:34,78` (both enumerated in design sections 4.4 and 7 as Developer work)
+  and the historical `001/request.md` / `001/review-code.md`, which must stay as-is.
+- NOTE: No simpler option exists, and no ADR is warranted. The change is one byte-string
+  literal behind the seam ADR-0002 already established; ADR-0001 and ADR-0002 are unaffected
+  and nothing in them, `README.md` or `docs/deployment/deployment.md` hardcodes the greeting,
+  so section 5's "no deployment impact" is verified rather than asserted.
+- NOTE: Safety is genuinely thin here, which matches the change. No data model, storage,
+  auth, secret or config change, so no migration; rollback is the inverse one-line edit plus
+  the same two test literals, and `deploy/sim_env.sh rollback` is untouched. The only
+  compatibility surface is the `GET /` body itself, which is the externally visible change
+  the maintainer explicitly asked for in `request.md`; the deploy health check
+  (`GET /health` -> `ok`) and the `@smoke` coverage of `GET /` both survive. Not raised as a
+  RISK for that reason.
+- NOTE: Metadata only, no verdict impact: `requirements.md` section 6 states that
+  `001/requirements.md` and `001/acceptance.feature` had `status` set to `draft`, but both
+  files still carry `status: approved` (only the `revised:` line was added). The design
+  repeats that claim in section 3 when justifying the same treatment for `001/design.md`,
+  which *is* now `draft`. Worth one of the three files being realigned by whoever owns spec
+  metadata, but it changes no behaviour and no test.
+- NOTE: Section 7's first risk row says the old literal is "hardcoded in three places beyond
+  `hello.app.GREETING`" and then lists four (`tests/test_app.py` twice, `001/design.md`
+  sections 3 and 4.1, the latter two now already fixed). The enumeration the Planner needs is
+  correct; only the count is off.
+VERDICT: PASS
