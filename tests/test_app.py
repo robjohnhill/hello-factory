@@ -31,7 +31,7 @@ class HandleTests(unittest.TestCase):
     def test_root_path(self) -> None:
         self.assertEqual(handle("/"), GREETING)
         self.assertEqual(handle("/").status, 200)
-        self.assertEqual(handle("/").body, b"Hello, world!")
+        self.assertEqual(handle("/").body, b"Hello from the software factory!")
         self.assertEqual(handle("/").content_type, "text/plain; charset=utf-8")
 
     # REQ-HTTP-001, REQ-HTTP-003 (query string does not change the match)
@@ -75,8 +75,8 @@ class HandleTests(unittest.TestCase):
 class ConstantsTests(unittest.TestCase):
     def test_greeting(self) -> None:
         self.assertEqual(GREETING.status, 200)
-        self.assertEqual(GREETING.body, b"Hello, world!")
-        self.assertEqual(len(GREETING.body), 13)
+        self.assertEqual(GREETING.body, b"Hello from the software factory!")
+        self.assertEqual(len(GREETING.body), 32)
         self.assertEqual(GREETING.content_type, "text/plain; charset=utf-8")
 
     def test_health(self) -> None:
