@@ -38,7 +38,7 @@ Rules (REQ-PLN-*):
     `git grep -n "Hello, world!" src tests` returns no hits; unit tests pass;
     lint and typecheck clean.
 
-- [ ] **T2: Confirm the listening-port behaviour is unaffected** `REQ-HTTP-004`
+- [x] **T2: Confirm the listening-port behaviour is unaffected** `REQ-HTTP-004`
   - Track: dev
   - Files: none
   - Depends on: none
