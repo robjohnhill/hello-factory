@@ -19,7 +19,13 @@
       "Bash(behave:*)",
       "Bash(PYTHONPATH=src behave:*)",
       "Bash(PYTHONPATH=src python3 -m unittest:*)",
-      "Bash(python3 -m compileall:*)"
+      "Bash(python3 -m compileall:*)",
+      "Bash(git push:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh api:*)",
+      "Bash(python3:*)",
+      "Bash(bash scripts/:*)",
+      "Bash(bash deploy/:*)"
     ],
     "ask": [
       "Bash(git push:*)",
