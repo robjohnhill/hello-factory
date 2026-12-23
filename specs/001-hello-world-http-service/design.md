@@ -1,10 +1,11 @@
 ---
 id: 001-hello-world-http-service
 title: Hello world HTTP service: Design
-status: implemented
+status: draft
 owner:
 approved_by: autopilot
 supersedes:
+revised: 2026-12-22 by specs/002-change-greeting-text
 ---
 
 # Hello world HTTP service: Design
@@ -52,7 +53,7 @@ and one lookup table:
 
 Constants (module-level, in `hello.app`):
 
-- `GREETING = Response(200, b"Hello, world!", "text/plain; charset=utf-8")` (13 body bytes)
+- `GREETING = Response(200, b"Hello from the software factory!", "text/plain; charset=utf-8")` (32 body bytes; revised by `specs/002-change-greeting-text`, see that feature's `design.md` section 3)
 - `HEALTH = Response(200, b"ok", "text/plain; charset=utf-8")` (2 body bytes)
 - `NOT_FOUND = Response(404, b"Not Found", "text/plain; charset=utf-8")`
 
@@ -69,8 +70,8 @@ slash. All responses below are produced by `hello.app` and include an accurate
 
 | Method | Request target | Status | `Content-Type` | Body (exact bytes) | REQ |
 |---|---|---|---|---|---|
-| GET | `/` | 200 | `text/plain; charset=utf-8` | `Hello, world!` | REQ-HTTP-001 |
-| GET | `/?<anything>` | 200 | `text/plain; charset=utf-8` | `Hello, world!` | REQ-HTTP-001, REQ-HTTP-003 |
+| GET | `/` | 200 | `text/plain; charset=utf-8` | `Hello from the software factory!` (revised by `specs/002-change-greeting-text`) | REQ-HTTP-001 |
+| GET | `/?<anything>` | 200 | `text/plain; charset=utf-8` | `Hello from the software factory!` (revised by `specs/002-change-greeting-text`) | REQ-HTTP-001, REQ-HTTP-003 |
 | GET | `/health` | 200 | `text/plain; charset=utf-8` | `ok` | REQ-HTTP-002 |
 | GET | `/health?<anything>` | 200 | `text/plain; charset=utf-8` | `ok` | REQ-HTTP-002, REQ-HTTP-003 |
 | GET | any other target, e.g. `/does-not-exist`, `/health/`, `/Health`, `/HEALTH`, `` (empty path) | 404 | `text/plain; charset=utf-8` | `Not Found` (not asserted) | REQ-HTTP-003 |
