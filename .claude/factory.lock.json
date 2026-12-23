@@ -1,7 +1,7 @@
 {
   "_comment": "Written by scripts/factory_sync.py. Managed files must match these hashes (scripts/factory_conformance.py, REQ-UNI-003).",
   "factory": "https://github.com/robjohnhill/software-factory",
-  "version": "e98888965073d18aad77f10393a14accfb5f3e46",
+  "version": "aff85b3d645e5990585efb81fb0d895591cb5425",
   "files": {
     ".claude/agents/analyst.md": "245004c9f3e49f6a45bcafd07c111a231ec28bb16603a399ebc19d7a73003531",
     ".claude/agents/architect.md": "d113837241697e4176a66ff65ea6d5638f247f4b1d3394c3de49f1b1b086ca50",
@@ -14,7 +14,7 @@
     ".claude/agents/test-analyst.md": "7173202095f183290ec29e0aa9470f22fe01c204d094ee6a9895fbf986b80203",
     ".claude/agents/test-engineer.md": "3ae3dad37638b9c47a1f677c389e3212668c1a1d79571d382bf4ae5c9faf425f",
     ".claude/agents/test-reviewer.md": "3100437ba30f04d71008e57e13a9c8cb51f25dcaae111f566e2b7690ab23c2d5",
-    ".claude/factory/rules.md": "2508e2d0f9374670f2676070ecafa2b87b67b53c5e1bb2a6947a2e9e13cd5bc2",
+    ".claude/factory/rules.md": "a0f2c51d74055b5a1ad585a83b47abcc507463f7f0afbf33b53e889a3038d92b",
     ".claude/factory/settings.json": "a38270487cd9cb3edb58b50c1346a69b8bb456582b1bf89d905fb502d7c69c2c",
     ".claude/hooks/lint_on_write.py": "527136f718cf8ef442492f98c8bb9557171110dd40ed289011ce79f8f2c89fea",
     ".claude/hooks/path_guard.py": "72d055105b66e72e46b4642e07ab53b75bd8ad2fdeca266263df7131c54947f7",
@@ -42,7 +42,7 @@
     "scripts/traceability.py": "a501e4ea3e82704d094b89f3092ba36116421733f8a22467111b3c0dad8e9841",
     "templates/acceptance.feature": "a03e921b31b804b96c60b8761bd83609c4750fe1af88f85393b9a126ce549e80",
     "templates/adr.md": "846fa3737b5a027b158cf89cc0b9b654822c5a82a4fee793203c590246f7976e",
-    "templates/claude-factory.md": "d137a9df19711305c656d1ff3287f43aa09e12aa443e7e895e71488deef7c806",
+    "templates/claude-factory.md": "6eb1350e6391aeef3a8a1ce566a7eff97b53689d09d59a9c20548f6f5d239b8b",
     "templates/deployment.md": "3830f38bdf1b01a7e9373e2dd92bf7b356594e72f0879bdc23dea3ca3ca082c5",
     "templates/design.md": "cef415bd357f7ec5b788cc24a6ce206353daf0eeea773b4c5db537446701e96e",
     "templates/phase-summary.md": "70f5e89c7c456cbd106dc16ba1fe5b68e4f9181689a7e591ce3060a5679bd140",
