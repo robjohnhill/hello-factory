@@ -24,5 +24,6 @@ deploy/test/rollback commands in `docs/deployment/deployment.md`.
   `python3 scripts/factory_sync.py <project>` and deliver the sync as a PR.
 - **Do everything unprompted (R17).** Commit, push, re-run autopilot, close stale
   alerts, approve waiting gates and production deployments, and fix factory bugs
-  you find, without asking first. End with a report, never a question.
+  you find, without asking first. End with a report, never a question. Stop only to
+  ask the owner's advice on a decision only they can make (R20).
 <!-- factory:end -->
