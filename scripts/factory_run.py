@@ -11,6 +11,7 @@ A script runs the pipeline; models are called only for phase agents:
       [--budget USD]                            spend limit for this run (default: from factory.json)
       [--fix-ci LOG]                            fix a failed PR check, then stop
       [--interactive]                           ask at human gates on the terminal
+      [--realdata]                              rerun only the real-data check (REQ-RDC-004)
 
 Exit codes: 0 done (PR files written) | 10 waiting at a gate | 20 stopped | 3 budget exhausted.
 Every agent run: claude -p "<prompt>" --agent <name> [--model M] --permission-mode acceptEdits
@@ -36,11 +37,13 @@ import factory_lib as fl  # noqa: E402
 import factory_state as fs  # noqa: E402
 import cost_ledger  # noqa: E402
 import phase_summary  # noqa: E402
+import feature_report  # noqa: E402
 import risk_check  # noqa: E402
 
 EXIT_DONE, EXIT_WAIT, EXIT_STOP, EXIT_BUDGET = 0, 10, 20, 3
 SUITE_ROUNDS = 2
 CHECKS = ("unit", "lint", "typecheck", "cucumber")
+REALDATA_SKIP = 77  # exit code of commands.realdata when a prerequisite is missing (REQ-RDC-002)
 
 DEFAULT_ALLOWED = ",".join([
     "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "TodoWrite",
@@ -125,8 +128,16 @@ def spec_gap(text: str) -> str | None:
 
 
 def may_rework(review_text: str, gate: int) -> bool:
-    """REQ-SCR-003: one author rework per gate, i.e. only after the first critic section."""
-    return critic_sections(review_text, gate) <= 1
+    """REQ-SCR-003: one author rework per gate round, i.e. only after the first critic section of the
+    round. A round starts at the first section or after a PASS (the spec was reopened later)."""
+    heads = list(fl.CRITIC_HEAD_RE.finditer(review_text))
+    since_pass = 0
+    for i, m in enumerate(heads):
+        if int(m.group(1)) != gate:
+            continue
+        body = review_text[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(review_text)]
+        since_pass = 0 if re.search(r"^VERDICT:\s*PASS\b", body, re.M) else since_pass + 1
+    return since_pass <= 1
 
 
 def review_attempts(text: str) -> int:
@@ -154,6 +165,31 @@ def parse_counts(check: str, output: str) -> str:
         if m:
             return f"{m.group(2)}/{m.group(1)}"
     return "pass"
+
+
+def realdata_needs(feature_text: str) -> tuple[bool, list[str]]:
+    """(has @realdata scenarios, env vars they need from @needs:VAR tags) (REQ-RDC-001)."""
+    scen = [s for s in fl.parse_feature(feature_text) if "@realdata" in s.tags]
+    needs = sorted({t.split(":", 1)[1] for s in scen for t in s.tags if t.startswith("@needs:") and ":" in t})
+    return bool(scen), needs
+
+
+def failing_scenarios(output: str) -> list[str]:
+    """Scenario names from a behave or cucumber-js failure list (names come from the spec, not data)."""
+    m = re.search(r"Failing scenarios:\n((?:\s+\S.*\n?)+)", output)
+    if m:
+        return [ln.strip() for ln in m.group(1).splitlines() if ln.strip()][:10]
+    return [ln.strip() for ln in re.findall(r"^\s*\d+\) Scenario: (.+?)(?:\s+#.*)?$", output, re.M)][:10]
+
+
+def summary_metrics(path: Path) -> dict[str, str]:
+    m = re.search(r"^## Metrics\n((?:- .*\n?)*)", path.read_text(), re.M)
+    out = {}
+    for ln in (m.group(1).splitlines() if m else []):
+        k, _, v = ln[2:].partition(": ")
+        if v:
+            out[k] = v
+    return out
 
 
 class Budget:
@@ -195,6 +231,7 @@ class Driver:
         self.out.mkdir(parents=True, exist_ok=True)
         self.runs = 0
         self._lock = threading.Lock()
+        self.started: dict[int, str] = {}  # stage number -> first agent start (feature report durations)
 
     # -------------------------------------------------- helpers
     def log(self, msg: str) -> None:
@@ -232,12 +269,15 @@ class Driver:
             raise Stop(EXIT_BUDGET, phase, f"budget exhausted (spent {self.budget.spent:.2f} of {self.budget.total:.2f})")
         cap = min(limit if limit is not None else self.budget.remaining(), self.budget.remaining())
         self.log(f"{phase}: start {name}{' (' + model + ')' if model else ''}, cap {cap:.2f}")
+        for n in feature_report.stages_of(name, phase):
+            self.started.setdefault(n, phase_summary.now())
         res = self.runner(name, prompt, cwd or self.root, model, cap)
         self.budget.charge(res.cost)
         with self._lock:
             self.runs += 1
             cost_ledger.record_feature(self.d, res.cost, f"{name}:{phase}")
-        self.log(f"{phase}: {name} {'ok' if res.ok else 'FAILED'} cost {res.cost:.2f}")
+        self.log(f"{phase}: {name} {'ok' if res.ok else 'FAILED'} cost {res.cost:.2f}"
+                 + ("" if res.ok else f": {(res.error or 'no output').strip().splitlines()[0][:300]}"))
         if not res.ok:
             raise Stop(EXIT_STOP, phase, f"agent {name} failed", res.error)
         return res
@@ -260,7 +300,8 @@ class Driver:
     def summary(self, n: int, name: str, owner: str, result: str = "PASS", gate: str = "auto",
                 metrics: dict | None = None) -> None:
         facts = {"phase": f"P{n}", "name": name, "scope": f"feature {self.d.name}", "owner": owner,
-                 "result": result, "started": phase_summary.now(), "finished": phase_summary.now(),
+                 "result": result, "started": self.started.get(n, phase_summary.now()),
+                 "finished": phase_summary.now(),
                  "input": self.git("rev-parse", "--short", "HEAD", check=False).strip(), "gate": gate,
                  "link": phase_summary.default_link(), "metrics": {k: str(v) for k, v in (metrics or {}).items()}}
         pdir = self.d / "phases"
@@ -268,6 +309,12 @@ class Driver:
         for old in pdir.glob(f"P{n:02d}-*.md"):
             old.unlink()
         (pdir / phase_summary.file_name(facts)).write_text(phase_summary.render(facts, auto=True))
+        feature_report.write(self.d)  # the feature report follows every stage (REQ-FRP-001)
+        step = os.environ.get("GITHUB_STEP_SUMMARY")
+        if step:  # each stage reports its progress in the run as it ends (REQ-FRP-002)
+            with self._lock, open(step, "a") as f:
+                f.write(f"- **P{n} {name}**: {result} ({', '.join(f'{k} {v}' for k, v in facts['metrics'].items())})\n")
+        self.log(f"P{n} {name}: {result}")
 
     def has_summary(self, n: int) -> bool:
         return n in fl.phase_summaries(self.d)
@@ -315,6 +362,15 @@ class Driver:
 
     def gate(self, g: int) -> int | None:
         author = "analyst" if g == 1 else "architect"
+        ro = fs.reopened(self.d)
+        if ro and not ro.get(author) and not self.feedback:  # REQ-ORCH-010: the change reaches both authors
+            self.agent(author, f"Feature folder: `{self.rel}`. The feature passed P7 and was reopened: read the "
+                               f"last \"## Change after the feature passed P7\" section of `{self.rel}/request.md`, "
+                               f"then revise {'`requirements.md` and `acceptance.feature`' if g == 1 else '`design.md`'}"
+                               f" for that change only.", phase=f"GATE{g}")
+            self.lint_or_fix(author, f"GATE{g}")
+            ro[author] = True
+            (self.d / "phases" / fs.REOPENED).write_text(json.dumps(ro, indent=2) + "\n")
         if self.feedback:
             fb = self.feedback.resolve()
             self.agent(author, f"Feature folder: `{self.rel}`. The maintainer answered at Gate {g}: read "
@@ -376,9 +432,19 @@ class Driver:
                                   capture_output=True, text=True)
         if probs.returncode != 0:
             raise Stop(EXIT_STOP, "P3", "specs are not approved", probs.stdout)
-        self.agent("planner", f"Feature folder: `{self.rel}`. Write `tasks.md` from the approved specs, "
-                              f"maximising parallel tasks. Include tasks for any project scripts in the design.",
-                   phase="P3")
+        ro = fs.reopened(self.d)
+        if ro and (self.d / "tasks.md").exists():  # REQ-ORCH-010: add tasks for the change, keep the rest
+            self.agent("planner", f"Feature folder: `{self.rel}`. The feature was reopened for the change in the "
+                                  f"last \"## Change after the feature passed P7\" section of `{self.rel}/request.md`. "
+                                  f"Add new open tasks to `tasks.md` (IDs after the last one) that implement and test "
+                                  f"that change from the approved specs. Do not change or untick existing tasks.",
+                       phase="P3")
+            ro["planner"] = True
+            (self.d / "phases" / fs.REOPENED).write_text(json.dumps(ro, indent=2) + "\n")
+        else:
+            self.agent("planner", f"Feature folder: `{self.rel}`. Write `tasks.md` from the approved specs, "
+                                  f"maximising parallel tasks. Include tasks for any project scripts in the design.",
+                       phase="P3")
         self.lint_or_fix("planner", "P3")
         fs.cmd_approve(self.d, "tasks.md", "factory")
         self.summary(3, "Task plan", "planner", metrics={"tasks": len(self.tasks())})
@@ -410,9 +476,15 @@ class Driver:
 
         with ThreadPoolExecutor(max_workers=max(len(todo), 1)) as ex:
             results = list(ex.map(run, todo))          # preserves task order
+        gaps = []
         for t, wt, br, res in results:
-            if spec_gap(res.text):
-                raise Stop(EXIT_STOP, "P4P5", f"{t['id']} reported a SPEC GAP", res.text[-2000:])
+            gap = spec_gap(res.text)
+            if gap:  # keep the other tasks' finished work; stop after merging them
+                (self.d / "phases" / f"spec-gap-{t['id']}.md").write_text(res.text.strip() + "\n")
+                gaps.append((t, gap, res))
+                self.git("worktree", "remove", "--force", str(wt), check=False)
+                self.git("branch", "-D", br, check=False)
+                continue
             self.commit(f"feat({self.d.name}): {t['id']} {t['title']}", cwd=wt, everything=True)
             r = subprocess.run(["git", "-C", str(self.root), "merge", "--no-ff", "-q", br, "-m",
                                 f"merge {t['id']}"], capture_output=True, text=True)
@@ -423,6 +495,11 @@ class Driver:
             self.commit(f"chore({self.d.name}): tick {t['id']}")
             self.git("worktree", "remove", "--force", str(wt), check=False)
             self.git("branch", "-D", br, check=False)
+        if gaps:
+            self.commit(f"docs(spec): {self.d.name} spec gap reports")
+            t, gap, res = gaps[0]
+            raise Stop(EXIT_STOP, "P4P5", f"{t['id']} reported a SPEC GAP: {gap[:200]}",
+                       f"Full report: {self.rel}/phases/spec-gap-{t['id']}.md\n\n" + res.text[-2000:])
 
     def run_checks(self) -> dict[str, tuple[int, str]]:
         def one(c):
@@ -454,15 +531,69 @@ class Driver:
                 raise Stop(EXIT_STOP, "SUITE", f"checks still failing after {SUITE_ROUNDS} fix rounds: "
                                                f"{', '.join(failed)}", "\n".join(o[-1500:] for o in failed.values()))
             self.fix_failures(failed, "SUITE")
+        real = self.realdata()  # REQ-RDC-003: before the reviews, so a failure costs no review
         tasks = self.tasks()
         dev = sum(1 for t in tasks if t.track != "test")
         self.summary(4, "Develop and unit tests", "developer",
                      metrics={"tasks": dev, "unit": parse_counts("unit", res["unit"][1]), "fix_rounds": rnd})
         self.summary(5, "Acceptance tests", "test-engineer",
-                     metrics={"tasks": len(tasks) - dev, "scenarios": parse_counts("cucumber", res["cucumber"][1])})
+                     metrics={"tasks": len(tasks) - dev, "scenarios": parse_counts("cucumber", res["cucumber"][1]),
+                              "realdata": real})
         subprocess.run([sys.executable, str(Path(__file__).parent / "traceability.py"), str(self.d),
                         "--base", self.base], cwd=self.root, capture_output=True)
         self.commit(f"docs(spec): {self.d.name} P4 P5 summaries")
+
+    def realdata(self) -> str:
+        """Run the feature's @realdata scenarios (REQ-RDC-002..005); returns the P5 metric."""
+        af = self.d / "acceptance.feature"
+        has, needs = realdata_needs(af.read_text() if af.exists() else "")
+        if not has:
+            return "none"
+        cmd = self.cfg.get("commands", {}).get("realdata", "")
+        if not cmd.strip():
+            self.log("REALDATA: @realdata scenarios but no 'realdata' command in .claude/factory.json")
+            return "not configured"
+        missing = [v for v in needs if not os.environ.get(v)]
+        if missing:
+            self.log(f"REALDATA: pending, needs {', '.join(missing)}")
+            return f"pending: needs {', '.join(missing)}"
+        self.log(f"REALDATA: running {cmd}")
+        r = subprocess.run(["bash", "-euo", "pipefail", "-c", cmd], cwd=self.root, capture_output=True,
+                           text=True, env={**os.environ, "FACTORY_FEATURE": self.rel})
+        out = r.stdout + r.stderr
+        (self.out / "realdata.log").write_text(out[-200000:])  # .factory/ is git-ignored (REQ-RDC-005)
+        if r.returncode == REALDATA_SKIP:
+            why = next((ln.strip() for ln in reversed(out.splitlines()) if ln.strip()), "prerequisite missing")
+            self.log(f"REALDATA: pending, {why}")
+            return f"pending: {why[:200]}"
+        if r.returncode != 0:
+            names = failing_scenarios(out)
+            raise Stop(EXIT_STOP, "REALDATA",
+                       "the real-data check failed" + (f" ({'; '.join(names)})" if names else "")
+                       + ". Read .factory/out/realdata.log, then reopen the feature with "
+                       f"`factory_state.py reopen {self.rel} --reason ...` (REQ-ORCH-010), "
+                       "writing the cause without real values")
+        res = parse_counts("cucumber", out)
+        self.log(f"REALDATA: {res}")
+        return res
+
+    def rerun_realdata(self) -> int:
+        """--realdata: rerun only the check on a feature past the suite and update P5 (REQ-RDC-004)."""
+        p5 = fl.phase_summaries(self.d).get(5)
+        if not p5:
+            raise Stop(EXIT_STOP, "REALDATA", "the feature has no P5 summary yet; run the driver first")
+        real = self.realdata()
+        metrics = {**summary_metrics(p5), "realdata": real}
+        fm, _ = fl.parse_front_matter(p5.read_text())
+        self.started[5] = str((fm or {}).get("started", "")) or phase_summary.now()
+        self.summary(5, "Acceptance tests", "test-engineer", metrics=metrics)
+        self.commit(f"docs(spec): {self.d.name} real-data check {real}")
+        return EXIT_DONE
+
+    @staticmethod
+    def review_written(path: Path, n: int) -> bool:
+        text = path.read_text() if path.exists() else ""
+        return review_attempts(text) >= n and last_verdict(text) is not None
 
     def reviews(self, pending: list[str]) -> None:
         maxa = int(self.cfg.get("max_review_attempts", 3))
@@ -475,8 +606,16 @@ class Driver:
             agent, f, _, _, _ = sides[p]
             path = self.d / f
             n = review_attempts(path.read_text() if path.exists() else "") + 1
-            self.agent(agent, f"Feature folder: `{self.rel}`, branch `factory/{self.d.name}`, base "
-                              f"`{self.base}`. Review attempt {n}.", phase=p, model=model)
+            prompt = (f"Feature folder: `{self.rel}`, branch `factory/{self.d.name}`, base "
+                      f"`{self.base}`. Review attempt {n}.")
+            self.agent(agent, prompt, phase=p, model=model)
+            if not self.review_written(path, n):   # REQ-ORCH-006: one retry, then stop with the reason
+                self.log(f"{p}: {agent} wrote no `## Attempt {n}` section with a VERDICT in {f}; retrying once")
+                self.agent(agent, prompt + f" You must append a `## Attempt {n}` section ending in a "
+                                           f"`VERDICT: PASS` or `VERDICT: FAIL` line to `{self.rel}/{f}`.",
+                           phase=p, model=model)
+                if not self.review_written(path, n):
+                    raise Stop(EXIT_STOP, p, f"{agent} wrote no review for attempt {n} in {f}")
             return p, n
 
         with ThreadPoolExecutor(max_workers=2) as ex:
@@ -513,20 +652,15 @@ class Driver:
         if msgs:
             raise Stop(EXIT_STOP, "P7", "phase summaries incomplete", "\n".join(msgs))
         fs.cmd_set_status(self.d, "implemented")
+        report = feature_report.write(self.d)  # REQ-FRP-002: the PR body is the feature report
         self.commit(f"docs(spec): {self.d.name} implemented")
-        reqs = fl.parse_requirements((self.d / "requirements.md").read_text())
         title = (fl.parse_front_matter((self.d / "requirements.md").read_text())[0] or {}).get("title", self.d.name)
         title = re.sub(r":\s*Requirements$", "", title)
-        rows = []
-        for n, p in sorted(fl.phase_summaries(self.d).items()):
-            fm, _ = fl.parse_front_matter(p.read_text())
-            rows.append(f"| P{n} | {fm.get('name')} | {fm.get('result')} | {fm.get('gate')} |")
         (self.out / "pr-title.txt").write_text(f"feat: {title} ({self.d.name})\n")
         (self.out / "pr-body.md").write_text(
-            f"Feature `{self.d.name}`: {sum(r.functional for r in reqs)} functional requirements.\n\n"
-            f"| Phase | Name | Result | Gate |\n|---|---|---|---|\n" + "\n".join(rows) + "\n\n"
-            f"Specs: `{self.rel}/`; traceability: `{self.rel}/traceability.md`. "
-            f"Model runs: {self.runs}, estimated cost {self.budget.spent:.2f} USD.\n")
+            report.read_text().replace("# Feature report: ", "## Feature report: ", 1)
+            + f"\nSpecs: `{self.rel}/`; traceability: `{self.rel}/traceability.md`. "
+            f"Model runs this session: {self.runs}, estimated cost {self.budget.spent:.2f} USD.\n")
         return EXIT_DONE
 
     def fix_ci(self, log: Path) -> int:
@@ -546,13 +680,15 @@ class Driver:
         return EXIT_DONE
 
     # -------------------------------------------------- loop
-    def run(self, fix_ci: Path | None = None) -> int:
+    def run(self, fix_ci: Path | None = None, realdata: bool = False) -> int:
         stale = self.out / "autopilot-stop.json"
         if stale.exists():
             stale.unlink()
         try:
             if fix_ci:
                 return self.fix_ci(fix_ci)
+            if realdata:
+                return self.rerun_realdata()
             prev = None
             for _ in range(80):                                   # hard stop against loops
                 st = fs.cmd_status(self.root, self.d)
@@ -630,6 +766,7 @@ def main(argv=None) -> int:
     ap.add_argument("--budget", type=float)
     ap.add_argument("--fix-ci")
     ap.add_argument("--interactive", action="store_true")
+    ap.add_argument("--realdata", action="store_true")
     a = ap.parse_args(argv)
     root = Path(a.root).resolve() if a.root else fl.repo_root()
     tgt = (root / a.target)
@@ -640,7 +777,7 @@ def main(argv=None) -> int:
     drv = Driver(root, d, autopilot=a.autopilot, runner=claude_runner, budget=Budget(a.budget),
                  labels=[x for x in a.labels.split(",") if x], interactive=a.interactive,
                  feedback=Path(a.feedback_file) if a.feedback_file else None)
-    code = drv.run(Path(a.fix_ci) if a.fix_ci else None)
+    code = drv.run(Path(a.fix_ci) if a.fix_ci else None, realdata=a.realdata)
     print(json.dumps({"exit": code, "dir": str(d.relative_to(root)), "agent_runs": drv.runs,
                       "spent_usd": round(drv.budget.spent, 4)}))
     return code

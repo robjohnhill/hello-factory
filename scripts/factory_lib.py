@@ -509,3 +509,66 @@ def parse_critic(text: str, gate: int) -> CriticReview | None:
     if raw is not None:
         rv.verdict = "QUESTIONS" if rv.questions else "FAIL" if rv.blocking else "PASS"
     return rv
+
+
+# ---------------------------------------------------------------- uniform projects (REQ-UNI-*)
+LOCK_PATH = Path(".claude/factory.lock.json")
+CLAUDE_BLOCK_TEMPLATE = Path("templates/claude-factory.md")
+BLOCK_BEGIN = "<!-- factory:begin"
+BLOCK_END = "<!-- factory:end -->"
+# Factory paths copied unchanged into every project (git-tracked files only).
+MANAGED_GLOBS = ["scripts/*.py", ".claude/agents/**", ".claude/skills/**", ".claude/hooks/**", "templates/**"]
+# Factory files copied to another path in the project.
+MANAGED_RENAMES = {"docs/factory-rules.md": ".claude/factory/rules.md",
+                   ".claude/settings.json": ".claude/factory/settings.json"}
+# Project directories where only managed files may exist (no project additions).
+CLOSED_DIRS = [".claude/agents", ".claude/skills", ".claude/hooks", ".claude/factory"]
+
+
+def sha256(path: Path) -> str:
+    import hashlib
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def managed_files(factory: Path) -> dict[str, str]:
+    """{project path: factory path} for the managed set of a factory checkout (REQ-UNI-001)."""
+    tracked = git(factory, "ls-files").splitlines()
+    out = {f: f for f in tracked if glob_match(f, MANAGED_GLOBS)}
+    for src, dst in MANAGED_RENAMES.items():
+        if src in tracked:
+            out[dst] = src
+    return dict(sorted(out.items()))
+
+
+def claude_block(text: str) -> str | None:
+    """The managed factory block of a CLAUDE.md (markers included), or None."""
+    i = text.find(BLOCK_BEGIN)
+    j = text.find(BLOCK_END, i if i >= 0 else 0)
+    if i < 0 or j < 0:
+        return None
+    return text[i:j + len(BLOCK_END)]
+
+
+def put_claude_block(text: str, block: str) -> str:
+    """Replace the managed block, or append it, keeping the project's own text."""
+    block = block.strip("\n")
+    old = claude_block(text)
+    if old is not None:
+        return text.replace(old, block, 1)
+    return (text.rstrip("\n") + "\n\n" if text.strip() else "") + block + "\n"
+
+
+def merge_settings(project: dict, factory: dict) -> dict:
+    """Project settings keep their allow rules; factory hooks replace theirs; deny/ask are unioned."""
+    out = dict(project)
+    perms = dict(project.get("permissions", {}))
+    fperms = factory.get("permissions", {})
+    for k in ("allow", "ask", "deny"):
+        merged = list(perms.get(k, []))
+        merged += [r for r in fperms.get(k, []) if r not in merged]
+        if merged:
+            perms[k] = merged
+    out["permissions"] = perms
+    if "hooks" in factory:
+        out["hooks"] = factory["hooks"]
+    return out
